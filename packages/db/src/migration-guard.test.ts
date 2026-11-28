@@ -62,6 +62,12 @@ const consolidationProposalReviewMigrationPath = fileURLToPath(
     import.meta.url,
   ),
 );
+const consolidationProposalReviewFixMigrationPath = fileURLToPath(
+  new URL(
+    '../../../supabase/migrations/20261128120000_m20_consolidation_proposal_review_fix.sql',
+    import.meta.url,
+  ),
+);
 const personalizedImportanceMigrationPath = fileURLToPath(
   new URL(
     '../../../supabase/migrations/20260820050100_m13_slice_05_personalized_importance.sql',
@@ -134,6 +140,10 @@ describe('m8 slice 03 migration guards', () => {
   );
   const consolidationProposalReviewSql = readFileSync(
     consolidationProposalReviewMigrationPath,
+    'utf8',
+  );
+  const consolidationProposalReviewFixSql = readFileSync(
+    consolidationProposalReviewFixMigrationPath,
     'utf8',
   );
   const personalizedImportanceSql = readFileSync(
@@ -394,8 +404,26 @@ describe('m8 slice 03 migration guards', () => {
       `reviewer cannot self-approve consolidation proposals`,
     );
     expect(consolidationProposalReviewSql).toContain(`p_detected_by_subject`);
+    expect(consolidationProposalReviewSql).toContain(
+      `WHEN memory_conflicts.status = 'candidate' THEN EXCLUDED.title`,
+    );
+    expect(consolidationProposalReviewSql).not.toContain(`resolution = NULL`);
+    expect(consolidationProposalReviewSql).toContain(`l.recorded_at`);
+    expect(consolidationProposalReviewSql).toContain(`'validTo', m.valid_to`);
     expect(consolidationProposalReviewSql).not.toContain(
       `'44444444-4444-4444-8444-444444444401'`,
+    );
+  });
+
+  it('re-applies consolidation review RPC bodies for live DBs that already recorded 20261127190000', () => {
+    expect(consolidationProposalReviewFixSql).toContain(
+      `WHEN memory_conflicts.status = 'candidate' THEN EXCLUDED.title`,
+    );
+    expect(consolidationProposalReviewFixSql).not.toContain(`resolution = NULL`);
+    expect(consolidationProposalReviewFixSql).toContain(`l.recorded_at`);
+    expect(consolidationProposalReviewFixSql).toContain(`'validTo', m.valid_to`);
+    expect(consolidationProposalReviewFixSql).toContain(
+      `GRANT EXECUTE ON FUNCTION app.api_decide_memory_conflict`,
     );
   });
 

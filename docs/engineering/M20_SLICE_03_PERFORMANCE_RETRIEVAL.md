@@ -172,11 +172,13 @@ Delivery: separate implementation branch, baseline and gap matrix, reproducible 
 
 ### Tests (local, reproducible)
 
-- `@memory-os/retrieval` `consolidate.test.ts` — 11 passed
-- `@memory-os/domain` `consolidation-proposal.test.ts` — 1 passed
-- `@memory-os/api` consolidation/proposal/proactive filters — 6 passed
-- `@memory-os/db` `migration-guard.test.ts` — 51 passed
-- `@memory-os/worker-consolidation` — 10 passed
+- `@memory-os/retrieval` — 39 passed
+- `@memory-os/domain` — 9 passed
+- `@memory-os/api` — 232 passed / 15 skipped
+- `@memory-os/db` — 75 passed
+- `@memory-os/worker-consolidation` — 11 passed
+- `m20_privacy_compliance_gate_pack` — 4 passed
+- typecheck domain/api/web/worker green
 
 ### Explicit NOT_RUN / residual blockers
 
@@ -189,3 +191,17 @@ Delivery: separate implementation branch, baseline and gap matrix, reproducible 
 
 - Code: revert PR / redeploy previous SHA
 - Data: `decision=rollback` restores prior duplicate status when resolution provenance exists; migration is additive (new reasons + RPCs)
+
+### Execution 2026-11-28 (Bugbot review-preservation)
+
+Five Bugbot findings on SHA `9974180` were **not** present on PR HEAD `8db698c`. Applied on this branch without cherry-picking the unrelated autofix branch:
+
+1. Re-detect no longer wipes `approved`/`rejected` `memory_conflicts` (`ON CONFLICT` only refreshes `candidate` rows).
+2. Bare `approve` keeps the newer `recorded_at` (then `valid_from`, then id) instead of `valid_from` alone.
+3. `api_list_memories` returns `validTo` so stale-version detection can run.
+4. Domain store `newerRecordedPair` matches the SQL survivor order.
+5. Web consolidation run sends `proactive` + selected `project_id` and surfaces proposal count.
+
+Forward-fix migration `20261128120000_m20_consolidation_proposal_review_fix.sql` re-applies the RPC bodies for live DBs that already recorded `20261127190000`. **Live apply is BLOCKED** until the owner explicitly permits production SQL.
+
+Independent review / merge / release: `REVIEW_PENDING`. No merge to `main`. No production DB apply from this slice.
