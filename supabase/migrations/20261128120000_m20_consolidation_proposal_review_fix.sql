@@ -705,9 +705,15 @@ AS $$
   );
 $$;
 
+REVOKE EXECUTE ON FUNCTION app.api_list_memories(
+  text, uuid, uuid, uuid, text, integer, timestamptz, timestamptz
+) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.api_list_memories(
+  text, uuid, uuid, uuid, text, integer, timestamptz, timestamptz
+) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION app.api_list_memories(
   text, uuid, uuid, uuid, text, integer, timestamptz, timestamptz
-) TO anon, authenticated, service_role;
+) TO service_role;
 GRANT EXECUTE ON FUNCTION public.api_list_memories(
   text, uuid, uuid, uuid, text, integer, timestamptz, timestamptz
-) TO anon, authenticated, service_role;
+) TO service_role;
