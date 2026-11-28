@@ -1,7 +1,7 @@
 {
   "manifestVersion": "m14.1-v1",
   "schemaVersion": "1.2",
-  "generatedAt": "2026-11-27T19:37:37Z",
+  "generatedAt": "2026-11-28T20:24:00Z",
   "repository": "2qjckdknjf-ctrl/sasha-memory-os",
   "canonicalProjectId": "44444444-4444-4444-8444-444444444402",
   "aistroykaProjectId": "44444444-4444-4444-8444-444444444401",
@@ -20,8 +20,8 @@
     "projectName": "sasha-memory-os",
     "projectRef": "vpxblcxsvlylqyldiuwr",
     "region": "eu-central-1",
-    "latestMigration": "20261127190000_m20_consolidation_proposal_review.sql",
-    "migrationCount": 79
+    "latestMigration": "20261128120000_m20_consolidation_proposal_review_fix.sql",
+    "migrationCount": 80
   },
   "officialPacks": {
     "m14Slo": "m14-s01-v1",
@@ -465,8 +465,8 @@
   ],
   "m20ConsolidationProposalReview": {
     "packVersion": "m20-s03-proposal-v1",
-    "status": "LIVE_MIGRATION_APPLIED_PENDING_PR",
-    "sourceDelta": "Cursor / Codex execution delta \u2014 2026-11-27",
+    "status": "CODE_FIXED_PENDING_INDEPENDENT_REVIEW",
+    "sourceDelta": "Cursor execution delta \u2014 2026-11-28 Bugbot review-preservation / survivor-order / validTo",
     "baseMainSha": "47c8361b5b6369934bb4049e241f7afcc51f7630",
     "p0Merged": {
       "privacyAuth": {
@@ -478,17 +478,20 @@
         "sha": "47c8361b5b6369934bb4049e241f7afcc51f7630"
       }
     },
-    "migration": "20261127190000_m20_consolidation_proposal_review.sql",
+    "migration": "20261128120000_m20_consolidation_proposal_review_fix.sql",
+    "parentMigration": "20261127190000_m20_consolidation_proposal_review.sql",
     "endpoints": [
       "POST /v1/consolidation/run (proposal-only default)",
       "POST /v1/consolidation/conflicts/:id/decide"
     ],
     "tests": {
-      "retrievalConsolidate": "11 passed",
-      "domainProposalReview": "1 passed",
-      "apiConsolidationFilter": "6 passed",
-      "migrationGuard": "51 passed",
-      "workerConsolidation": "10 passed"
+      "domain": "9 passed",
+      "db": "75 passed",
+      "retrieval": "39 passed",
+      "workerConsolidation": "11 passed",
+      "api": "232 passed / 15 skipped",
+      "privacyGatePack": "4 passed",
+      "typecheck": "domain/api/web/worker green"
     },
     "notRun": [
       "live decide E2E against production API secret path",
