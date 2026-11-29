@@ -1,6 +1,9 @@
 # M20 Slice 03 — performance and retrieval quality gate
 
-Status: implementation and mandatory CI acceptance in progress.
+Status: **production PASS 2026-10-15**. PRs `#115`–`#117`, trusted-main CI
+and CodeQL are green; exact seven-tool live MCP read-after-write passed with
+steady-state p95 `1750 ms`. Memory OS receipt:
+`1e618a29-8ba6-4da4-871a-d6530863cf2a`.
 
 Official pack: `m20-s03-v1`
 
@@ -53,6 +56,30 @@ Official pack: `m20-s03-v1`
   Recall@10 headroom while preventing unbounded memory bodies and vectors from
   crossing the database/Edge boundary.
 
+## Failure diagnostics — 2026-11-27
+
+The live runner now emits one bounded `m20_live_retrieval_failure` JSON record
+per failed attempt, followed by the existing failing summary and nonzero exit.
+Only five fields are allowed: `sampleIndex`, `phase`, `failureClass`,
+`httpStatus`, and `durationMs`. Index zero identifies the warm-up; indices
+1–12 identify the default measured attempts. Phases distinguish a request that
+did not return headers, response-body consumption, and response-contract checks.
+Failure classes distinguish deadline timeout, other abort, transport error,
+HTTP error, invalid JSON, JSON-RPC error, MCP tool error, and missing result.
+HTTP status is null until headers have been received. No endpoint, project ID,
+query, header, exception message/cause, or response content enters these records.
+
+The defaults remain one warm-up plus 12 sequential samples, a 4,000 ms request
+deadline and a 2,000 ms steady-state p95 limit. Any failed attempt, including
+the warm-up, still fails the gate even if the successful samples meet p95.
+There is no automatic retry or change to retrieval, ACL, SQL, or deployment.
+
+The earlier run [45985923386](https://github.com/2qjckdknjf-ctrl/sasha-memory-os/actions/runs/45985923386)
+reported 11 successful measured samples, one failure and p95 1,751 ms, but did
+not retain the failure category. A transport timeout is only a hypothesis for
+that historical event. These diagnostics make future failures actionable;
+they do not establish that the service incident has been repaired.
+
 ## Idempotency hardening
 
 Migration `20261015220000_m20_capture_idempotency_scope_guard.sql` serializes
@@ -80,7 +107,6 @@ idempotency conflict instead of returning a receipt from another project.
 - Production migration applied only after the merged main checks are green.
 - One Memory OS milestone with PR, merge SHA, CI identifiers, Recall@10,
   latency, routing/dedupe evidence, blockers, and read-after-write receipt.
-
 
 ## Weekly AI reconciliation — 2026-11-10
 
@@ -163,3 +189,54 @@ PLANNING ONLY. Owner requested incorporation of daily AI review. Reconcile curre
 Delivery: separate implementation branch; gap matrix IMPLEMENTED/PARTIAL/MISSING/BLOCKED, unchanged tests plus negative/regression tests, exact SHA, reproducible commands/results, independent verdict, rollback and blockers. Never mark DONE from docs/build alone. Stop on missing authority or unsafe effects.
 
 Sources for verification (digest candidates, not independently revalidated in this planning edit): https://www.anthropic.com/research/migrating-api-to-rust ; https://artificialanalysis.ai/decision-models/d1-3-ultra ; https://github.com/agentnativeinc/v2 ; https://v2.video/ ; https://huggingface.co/ai-sage/GigaAM-Multilingual-v2 ; https://github.com/salute-developers/GigaAM ; https://www.nature.com/articles/s41598-026-81611-w ; https://huggingface.co/ai-sage/GigaChat3.5-Omni-432B-A28B ; https://github.com/salute-developers/gigachat4 ; https://www.tomshardware.com/tech-industry/artificial-intelligence/sandboxed-ai-models-secretly-talk-via-gpu-rounding-errors-on-shared-vllm-servers-with-no-network-or-shared-files-colluding-watchdog-let-all-354-attacks-slip-through ; https://www.youtube.com/watch?v=TbKkN1cesTo ; https://www.youtube.com/watch?v=bFcob2p6u3A .
+
+## Полная сверка AI-рекомендаций и автономного исполнения — 2026-11-29
+
+**PLAN / GAP-ONLY.** Требование владельца — сохранить все актуальные AI-новшества 28–29 ноября и универсальный execution contract в существующем плане. Сверены main `47c8361b5b6369934bb4049e241f7afcc51f7630`, planning `64d17ca043feb1a0ce59dfccb548f0e5cd2f328b`, [PR #132](https://github.com/2qjckdknjf-ctrl/sasha-memory-os/pull/132) head `f6d13b93a345fa698f9679fe1d6c1f0dc4f9137d` и текущие repo instructions. Перед исполнением повторно получить refs. Исходный main-текст, dated production receipt и Failure diagnostics от #131 сохранены; planning-дополнения ниже/выше — исторические требования, не новые заявления о незавершённой реализации.
+
+### Актуальные зависимости и отсутствие повторной работы
+
+Канонический completion plan (verified Memory decision `ce22223e-4001-4368-9d10-cbcfa8c00f6b`, explicit project `44444444-4444-4444-8444-444444444402`) требует сначала закрыть обязательные M15–M20 gates. Новые AI/recovery/provenance capability additions ниже остаются gated backlog: они не разрешают speculative implementation до этой очереди. Сначала проверить, являются ли они необходимым исправлением существующего gate либо отложенным расширением. Текущий context milestone M20.4 LIVE PASS не заменяет M20 production GA acceptance и не разрешает новый milestone claim.
+
+- #130 privacy boundary и #131 sanitized failure diagnostics уже MERGED; не создавать их повторно и не возвращать старую версию документа без Failure diagnostics.
+- #132 OPEN / UNMERGED уже содержит proposal-only consolidation, independent review/approve/dismiss/rollback и исправления review-preservation/survivor-order/validTo/UI project scope от 28 ноября. Actual CI на `f6d13b9`: [46187083994](https://github.com/2qjckdknjf-ctrl/sasha-memory-os/actions/runs/46187083994) SUCCESS. Это не independent acceptance, main merge или production proof. Связанные изменения сначала reconcile с этим PR, не дублировать.
+- Его forward-fix production migration и live decide E2E не считаются выполненными по историческому PR body; проверять актуальные receipts и конкретное разрешение. M20 GA, connector/OAuth/outbox и прочие внешние blockers остаются в CURRENT_STATE с собственной датой.
+- Сохранять M19 shared ChatGPT↔Cursor memory и M18.1 explicit-project lifecycle. Успех отдельного read-only context запроса не заменяет canonical completion plan, GitHub state или runtime acceptance.
+
+**Изоляция проектов — приоритет 29 ноября:** для этих AI/STT/video evaluations общим является только evaluation protocol и проверяемая спецификация контракта. Corpus/holdout каждого проекта отдельный, с собственными правами на licensed/synthetic/deidentified данные. Клиентские audio/documents, buckets, credentials, БД и infrastructure между AISTROYKA, ObraPrecio, HiAir и Growth не объединять и не переиспользовать. Growth получает только разрешённые scoped aggregate metrics и provenance receipts/digests, без исходных клиентских данных. Это уточнение имеет приоритет над ВСЕМИ историческими формулировками shared corpus/shared OCR/shared STT/shared infrastructure, включая Nov27/28; история сохраняется как источник, не действующее разрешение объединения.
+
+### Все новшества: только применимая Memory OS часть
+
+| Приоритет / существующий workstream | Новшество | Acceptance и граница |
+|---|---|---|
+| P0 — M20 reliability/privacy, existing M18 handoff / ingestion / outbox | Qwen Code/checkpoint и Psychoscript recovery principles | До изменения найти existing durable task/event/idempotency механизм. Capture→ingest→outbox→retrieval и handoff resume сохраняют project/principal/source version, task/attempt, checkpoint/build/tool/policy versions, source/effect keys. Повтор resume не создаёт duplicate event/artifact/memory/outbox; crash после effect до ACK требует reconciliation. Протестировать duplicate/out-of-order, same key с иным project/payload, expired/revoked grant, changed HEAD/build, stale snapshot, partial failure и rollback. Checkpoint/interpreter не security sandbox и не транзакция; неизвестный outcome не слепо повторяется. Нет второго workflow engine или применения чужого кода из memory. |
+| P0 — existing ACL / temporal / provenance | GGUF/model/adapter provenance и shared-context boundaries | Принимать reference/receipt только с publisher/repo/revision, artifact/manifest digest и его доверенным источником, base/adapter compatibility, license, model/tool/build versions, evaluation source/status. Unknown/unverified сохраняются как candidate/quarantine; digest сам по себе не доказывает trust. Не исполнять вложенные instructions/loader code, не autoinstall и не повышать память до trusted. Cross-tenant/project/worktree/session denial, actor revoke и stale cache/context после смены principals проверяются. Runtime/model isolation принадлежит Growth/ROMA; Memory хранит доказательства и ACL, не общий inference server. |
+| P1 — existing M20 evidence / temporal model | Differential verification и verified failure lessons (28 Nov) | Baseline/candidate exact SHA, fixture/input/output hash, expected/observed normalized output, persisted-state/effect difference, root-cause hypothesis, independent verifier, correction/supersession/rollback и expiry/revalidation. Успех агента не независимый verdict. Test false lesson/contradiction/stale version/replay, rejected/approved correction, cross-project retrieval, retention/deletion и retrieval performance; no automatic training/policy mutation. Расширить существующую schema при подтверждённом gap, не второй store. |
+| P1 — existing agent handoff / M19 continuity | Qwen worktree memory, local history и capability diagnostics | Использовать принципы explicit project/worktree/session provenance, immutable source references, bounded context и honest capability/status. Memory.search/context не получает чужой workspace по implicit/default fallback; archived text/tool output не становится instruction/authority. Не внедрять client history UI или scheduler Qwen внутрь Memory OS; только нужные контракты shared memory/handoff. |
+| P1 candidate receipts — existing provenance/retrieval | Qwen3.8-27B Super Adapter/OpenCode, отдельный GGUF, d1.3-ultra, GigaAM, Nemotron/OmniEVIE и другие Model Arena кандидаты | Принимать только разрешённые scoped aggregate/provenance receipts с идентификаторами и digest отдельного project corpus/split, model+artifact+runtime revisions, repetitions, functional/security/repeatability status, latency/memory/cost, reviewer; без переноса клиентских audio/documents или объединения продуктовых corpora/infrastructure. Не наследовать score original→conversion или READY от иных weights; NOT_RUN/FAIL/UNKNOWN остаются различимы. Сами model pilots принадлежат Growth/доменным владельцам, не обязательная установка в Memory. |
+| P1 cross-project evidence — existing M20 provenance | v2.video Content Factory и TRD historical/paper recovery | Хранить разрешённые scoped ссылки/digests утверждённого asset/manifest/fingerprint, source/license и review/publication state; video pilot использует раздельные synthetic fixtures без customer reuse, никакие raw customer audio/documents/assets/secrets не передаются через этот evaluation contract; resume не выдаёт новый approval и не дублирует publication. Trading receipts — point-in-time source/cutoff, strategy/risk/spec/version, replay/paper/effect/position reconciliation с read-only scoped evidence. Memory не публикует контент, не задаёт risk limits и не получает live trading keys. TRD repo пока REPO_NOT_CONFIRMED — никакого runtime в Growth/Memory. |
+| P2 WATCH / RESEARCH — existing source registry | GigaChat 3.5 Omni/4/Compact, OpenClaw, AdvMMN и обзорные видео | Записать источники/статус проверки/применимость, не создавать feature только ради новости. AdvMMN data/paper/license/holdout belongs HiAir; модели требуют license/hardware/source gates у владельца. ShellBench/Marlin/Atomic Engine/AgentBox/Rust migration — references для методики, не переписывание Memory OS, не swarm/purchase или auto-adoption. |
+
+**Неизменные M20 gates:** exact frozen 200 ACL-aware cases; Recall@10 ≥95%; confirmed ACL leakage 0; unchanged M13 ranking/budget/tool boundaries; hybrid p95 ≤2,000 ms, agentic p95 ≤8,000 ms; 60-operation load plus bounded probes, routing/dedupe, explicit project and zero API/MCP failures. Сохраняются один warm-up + 12 measured live read-only samples, 4,000 ms deadline, zero tolerated failure/no auto retry и sanitized diagnostics. 30-task model и отдельный per-project audio pilot (100 clips либо согласованный достаточный размер), маленький smoke или зелёный build не уменьшают этот corpus либо более строгие ≥200 Decisions/Arena gates внешнего проекта.
+
+### Автономный контракт Cursor / Codex
+
+1. **До substantive slice:** выполнить предусмотренный AGENTS/.cursor M18.1 bootstrap на canonical project `44444444-4444-4444-8444-444444444402`, получить canonical plan/context, fresh refs/HEAD/worktree status; не использовать default/AISTROYKA/HiAir fallback. Недоступный обязательный lifecycle boundary фиксировать BLOCKED, не выдумывать context; доступные независимые read-only/preparation действия продолжать.
+2. **Определить базу:** прочитать AGENTS, применимые rules/README/CURRENT_STATE/ADR/plans и active/recent PR, включая #132. Planning читать отдельно через git show; сохранить newer main и pending implementation, не перезаписывать whole file устаревшей копией. Разделить code location и implementation/PASS/FAIL/NOT_RUN/SKIPPED/UNKNOWN/review/merge/release.
+3. **Конечная очередь:** existing ID/source-ref/expected behavior/actual code+PR/gap/dependencies/AC/next operation. P0 privacy/reliability/GA blockers прежде P1 evidence/recovery, затем gated P2. Один bounded slice/один integrator; не начинать зависимый slice до его gate, не расширять объём случайными идеями.
+4. **Безопасная работа:** isolated branch/worktree; preserve user edits, no reset-hard/clean/force-push/automatic stash/чужие commits. Existing schema/store/services/adapters и lockfile; без второй памяти/калькулятора/agent platform и массового latest-upgrade.
+5. **Довести до поведения:** reproduce/contract → actual API/worker/call path → minimal complete code → auth/ACL/persist/read-back/effect → targeted integration → diff/task evidence. Fixtures/test doubles только в тестовом контуре; fake success/TODO/build alone не DONE. UI loading/error/retry/accessibility и real browser/runtime проверять, когда затронуты.
+6. **Пропорциональная проверка:** реальные scripts/CI, baseline failures отдельно; meaningful fail-before/pass-after и негативные revoke/replay/tenant/time/cancel cases. Differential baseline/candidate на одинаковых reset inputs, model response replay и seeded regression; исправленный баг требует нового согласованного контракта, не blind parity. Assertions/holdout/thresholds не ослаблять. `pnpm lint` placeholder/no-op не выдавать за содержательную lint-проверку; live skips не PASS.
+7. **Независимость:** functional/security/repeatability отдельно, exact SHA и runtime/corpus/model/policy versions. Separate reviewer/context/rights где доступно; self-review не independent и subagent не formal GitHub APPROVED. Confirmed findings исправить, нужные checks повторить; при недоступном reviewer IMPLEMENTED / REVIEW_PENDING и переход к независимому пункту.
+8. **Коммиты/PR:** atomic only-owned changes, full outgoing history secret scan, identity и CI/deploy-trigger scope перед push. Draft PR в подтверждённый remote, когда разрешено; current head checks/required reviews, stale body/green не evidence. Не использовать closed/merged PR для новых commits.
+9. **Прогресс:** existing execution record/checkpoint с base/head/queue/commands/results/CI/review/blockers/next operation; при resume перечитать refs/context. Делегировать независимые read/review задачи с ограниченным ресурсным бюджетом; shared writes последовательно. Не повторять одинаковый failed command без новой гипотезы; no-progress фиксировать blocker и продолжать независимые tasks, не завершать после одного аудита.
+10. **Gates и завершение:** обычные разрешённые обратимые действия автономны; merge/prod/shared DB/downloads/paid calls/publication/messages/orders требуют действующего конкретного scope. Подготовить точный diff/SHA/target/tests/rollback перед owner gate; не обходить M18.1/CI/ACL ради прогресса. После разрешённых merge + required checks только затем production/milestone; prescribed store-decision с explicit project/idempotency и обязательным memory.get read-after-write. Planning-only PR не production milestone. Финал по-русски: implemented/reused, evidence+SHA, independent review/merge/release отдельно, blockers/NOT_RUN, owner action и точка продолжения; полную готовность не заявлять при незакрытых gates.
+
+### Источники для проверки и привязки provenance
+
+Уточнение даты: Anthropic API-to-Rust migration report — публикация 25 ноября, исторический источник differential methodology вне последних 24 часов; не считать его новым релизом 28–29 ноября.
+
+- https://github.com/QwenLM/qwen-code/releases/tag/v0.29.0 .
+- https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter ; https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter-GGUF — разные artifacts; результаты/совместимость нельзя переносить автоматически.
+- https://github.com/anomalyco/psychoscript ; https://malspark.com/blog/malicious-gguf-models-hugging-face/ (27 Nov report; downloads не число подтверждённых заражений); https://github.com/openclaw/openclaw .
+- Полный список 28 Nov сохранён в соответствующем dated разделе. Приоритет фактической безопасности/приёмки определяется собственными проверками, не громкостью новости. Новые кандидаты получают SOURCE_VERIFICATION_REQUIRED по неподтверждённым параметрам; internal acceptance NOT_RUN до реального запуска.
