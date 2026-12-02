@@ -240,3 +240,53 @@ Sources for verification (digest candidates, not independently revalidated in th
 - https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter ; https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter-GGUF — разные artifacts; результаты/совместимость нельзя переносить автоматически.
 - https://github.com/anomalyco/psychoscript ; https://malspark.com/blog/malicious-gguf-models-hugging-face/ (27 Nov report; downloads не число подтверждённых заражений); https://github.com/openclaw/openclaw .
 - Полный список 28 Nov сохранён в соответствующем dated разделе. Приоритет фактической безопасности/приёмки определяется собственными проверками, не громкостью новости. Новые кандидаты получают SOURCE_VERIFICATION_REQUIRED по неподтверждённым параметрам; internal acceptance NOT_RUN до реального запуска.
+
+
+## Current reconciliation and verified-fix skills — 2026-12-02
+
+**PLANNED / gated extension, not a new completed milestone.** Checked main `47c8361b5b6369934bb4049e241f7afcc51f7630`, planning#124 `fea476d350984f82a8269b36b3943f47b03814cc`, proposal-only #132 head `f6d13b93a345fa698f9679fe1d6c1f0dc4f9137d`. Historical main, Failure diagnostics and all pending planning requirements above are preserved.
+
+### Fresh state and prerequisites
+
+- [#124](https://github.com/2qjckdknjf-ctrl/sasha-memory-os/pull/124) is open draft planning; [#132](https://github.com/2qjckdknjf-ctrl/sasha-memory-os/pull/132) is open proposal-only consolidation with stale-version/repeatedly-disproven detectors and existing independent review/apply/rollback boundaries. Exact-head CI [46187083994](https://github.com/2qjckdknjf-ctrl/sasha-memory-os/actions/runs/46187083994) SUCCESS does not merge it or prove a new live application. Preserve that implementation; do not rebuild detectors/approval queue.
+- Dependency security resolution is a current prerequisite: [Dependabot46829937078](https://github.com/2qjckdknjf-ctrl/sasha-memory-os/actions/runs/46829937078), job143284201536, failed 2026-12-02 with `security_update_not_possible`, `react-router`, latest-resolvable7.18.2 and lowest-non-vulnerable7.18.5. This is package-resolution evidence, not an observed exploit or service incident. Inspect exact lockfile/advisory/dependency constraints, make a minimal compatible fix if still applicable, retain existing tests and package-manager pin; do not blindly upgrade the whole stack.
+- Fresh explicit-project Memory read completed 2Dec, context generated20:07:44UTC; its sourceFreshness is STALE with newest source29Nov and historical M20.4 LIVE PASS26Nov. Canonical decision `ce22223e-4001-4368-9d10-cbcfa8c00f6b` remains verified. Fresh query does not make its historical runtime evidence current. Mandatory M15–M20 completion order and M18 lifecycle remain prerequisites for new implementation.
+- Current `package.json` specifies real `eslint --max-warnings=0 .`; the no-op lint sentence in AGENTS is stale. Use the actual current script/CI result and reconcile that factual documentation separately without weakening any instruction or claiming a lint run here.
+- Local tests, Mac inventory, runtime/live probes were **NOT_RUN** in this documentation audit. Inspect current main/open PRs again before execution; docs alone do not close security, M20 or milestone gates.
+
+### CORE-1202-01 / P0 — per-repository runtime audit
+
+Reuse this repository's existing authz, runtime/MCP boundary, Docker API image and CI. `apps/api/Dockerfile` is an ordinary API container, not evidence of Docker Sandboxes. Inspected manifests/lockfile did not establish Sandboxes/agent-kit dependency; host remains UNKNOWN.
+
+Docker Sandboxes CVE-2026-136998 applies to >=0.43.0,<0.55.0, fixed0.55.0+. It requires a previously approved service binding followed by a modified third-party kit changing proxy/credential destination. Audit exact Sandboxes component/version, kit digest, approved destinations, mounts/network and short-lived scoped credentials; distinguish Desktop/Engine and document NOT_APPLICABLE if absent. No unneeded install. If affected component is actually used, narrowly suspend/update/revalidate that path and test changed host/redirect/stale approval/revoked lease/no secret egress before resumption. Preserve server-side secret handling and dedicated Memory OS project; never reuse product databases.
+
+### MEM-1202-01 / P1 — verified fixes as reusable skills
+
+Canonical owner is this M20 evidence/verified-lessons queue; Growth CODE-PIPE-014/GROW-MEM-004 is a consumer, not a second storage owner. **Implementation is gated by mandatory security/M15–M20 closure and fresh live bootstrap.** Design/schema fixtures may be prepared only within an already permitted bounded slice. No automatic learning, self-promotion, self-approval or policy mutation.
+
+Existing primitives to reuse:
+
+- `packages/domain/src/types.ts` already defines candidate/active/verified/disputed/superseded/retracted/deleted. `isCurrentTruth` includes **candidate**, active and verified: do not use it as the export eligibility gate or globally change its retrieval semantics.
+- `MemoryRecord`, provenance/version/supersession, project-scoped store/authz and existing M18 writeback policy remain authoritative.
+- `chatgptWritebackPolicy.ts` requires explicit project, approved-only provenance, deterministic dedupe, read-before-write/read-after-write and conflict review. #132 proposes candidate consolidation and does not automatically create verified truth.
+- Generic lesson retrieval exists; a tested, independently approved, versioned skill-export/promotion contract was not verified in the inspected boundaries. First search the whole current repo/open PR before creating any new module.
+
+Next bounded result is a typed **VerifiedFixSkill proposal/envelope**, handled by existing candidate/review/versioning paths. Minimum fields: originating project/repo and exact commit/diff digest; reproduction/failure class; sanitized minimal lesson; test command/result with exact tested SHA and immutable CI/run evidence; independent reviewer identity and approval reference bound to artifact hash; skill version/content checksum/publisher/license; allowed project/data/tool/egress scope, expiry/revocation and rollback parent. Missing material evidence yields candidate/BLOCKED, never verified/exportable. A useful review comment or successful self-report is not a tested fix.
+
+Export/promote only when the source is verified, the tested_code_sha matches source_code_sha and, independently, actual_artifact_sha256 matches approval.artifact_sha256 under current policy, independent approval is valid, and sharing is allowed for that project/data classification. “Shared” means permitted generic instruction artifact or aggregate evidence, not customer payload, cross-tenant retrieval, raw code copied without rights, secrets or shared infrastructure. Consumers pin content/version and recheck current ACL/revoke before use. Artifact identity cannot expand tool/FS/network permissions; malicious instructions in a lesson are untrusted data.
+
+Acceptance and negative tests:
+
+1. Passing eligible fixture yields one candidate proposal, then only an independent authorized approval permits one versioned export receipt. Duplicate/replayed capture or concurrent promotion yields one logical artifact; scope mismatch denies.
+2. Failed/missing tests, tested_code_sha≠source_code_sha, independently actual_artifact_sha256≠approval.artifact_sha256, stale/revoked approval, self-approval, source candidate/active/disputed/retracted/deleted, secret canary, forbidden cross-project content or malicious shell/tool instruction cannot create an executable/trusted skill.
+3. Supersession/retraction/revoke invalidates consumer eligibility/cache; rollback restores only a previously approved valid version and never resurrects revoked credentials. Pending #132 proposals remain proposals until their existing explicit approval path.
+4. A consumer cannot approve its own source, write verified truth or broaden ACL; a nonapproved lesson remains useful only under existing retrieval semantics, not executable skill promotion.
+5. Preserve explicit-project routing, idempotency, evidence lineage and retrieval quality/latency. Report exact evidence gaps instead of making new milestone or production claims.
+
+### Unchanged gates and Cursor execution
+
+The **exact frozen200 ACL-aware cases**, Recall@10≥95%, confirmed ACL leakage0, M13 ranking/tool/budget invariants, read-only agentic retrieval, hybrid p95≤2,000ms / agentic p95≤8,000ms, 60-operation load and routing/dedupe remain unchanged. Live gate remains one warm-up+12 sequential read-only samples, deadline4,000ms, no tolerated failure/no automatic retry, sanitized five-field diagnostics. A 30-task Ergo pilot or small skill smoke never substitutes these gates.
+
+Before any substantial slice execute M18.1 bootstrap with explicit project `44444444-4444-4444-8444-444444444402`, inspect fresh main/planning#124/#132/current state and preserve user changes. Define one bounded slice; do not combine dependency repair, #132 consolidation and new skills in one PR. Resolve current security/mandatory gate blockers before promoting MEM-1202-01. Required live boundary unavailable → BLOCKED, no fallback project or invented context. Test only changes plus required release gates; preserve failing evidence, no retry-until-green. Exact-head review/CI and authorized merge precede deployment/migration/milestone; milestone write uses explicit project and mandatory read-after-write receipt.
+
+Primary audit sources: [Docker security announcements](https://docs.docker.com/security/security-announcements/) and [Sandboxes release notes](https://docs.docker.com/ai/sandboxes/release-notes). Codex/Qwen/ACP/Ergo/Nemotron remain Growth host/evaluation responsibilities; Memory receives evidence contracts only, not another agent runtime. All sources checked2Dec; historical source dates in earlier registers remain historical.
