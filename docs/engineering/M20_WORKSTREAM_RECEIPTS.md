@@ -10,10 +10,16 @@ milestone and does not replace the frozen retrieval gates.
 - Raw snapshot text, customer content, and secret-like values are rejected.
 - An experimental receipt does not create or promote canonical memory.
 - Only the workspace owner or the receipt principal can read it. A sibling
-  principal is denied.
+  principal is denied. `workstream.get` also requires the caller's current
+  project memory-read ACL.
 - Acceptance requires the workspace owner, a passing verdict, a matching
-  artifact digest, and a reviewer who is not the author.
-- Revoke or teardown stops the next read.
+  artifact digest, and a reviewer who is not the author. `workstream.accept`
+  also requires the caller's current project memory-write ACL.
+- Revoke or teardown stops the next read. `workstream.revoke` requires the
+  caller's current project memory-write ACL, in addition to the owner or
+  author check. The matching SQL change is
+  `20261219090000_m20_workstream_receipt_acl.sql`. It is not applied until the
+  slice PR merges and trusted main CI passes.
 - `workstream.propose` requires the caller's current project memory-write ACL on
   the HTTP, Cursor MCP, and SQL paths. A missing `project_id` is rejected before
   the receipt is stored. The matching SQL change is

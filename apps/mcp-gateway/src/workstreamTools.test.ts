@@ -139,4 +139,59 @@ describe('workstream MCP tools', () => {
       }),
     ).rejects.toThrow(/forbidden/);
   });
+
+  it('refuses get, accept, and revoke when the caller lacks current project ACL', async () => {
+    const store = createSeededStore();
+    const receipt = store.workstreams.propose({
+      workspaceId,
+      projectId,
+      workstreamId: 'grow-pilot',
+      taskId: 'task-read-acl',
+      agentPrincipalId: roma,
+      branch: 'cursor/example-349c',
+      runId: 'run-read-acl',
+      sourceSnapshotDigest: 'a'.repeat(64),
+      artifactDigest: 'b'.repeat(64),
+      verdict: 'pass',
+      metrics: { latency_ms: 15 },
+      sourceMemoryId: null,
+      authorSubjectId: roma,
+      idempotencyKey: 'mcp-receipt-read-acl',
+    });
+    const mcp = createMcpHandlers({ profile: 'full', store });
+
+    await expect(
+      mcp.call('workstream.get', {
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: roma,
+        receipt_id: receipt.id,
+      }),
+    ).rejects.toThrow(/forbidden/);
+    await expect(
+      mcp.call('workstream.accept', {
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: roma,
+        receipt_id: receipt.id,
+        expected_artifact_digest: 'b'.repeat(64),
+      }),
+    ).rejects.toThrow(/forbidden/);
+    await expect(
+      mcp.call('workstream.revoke', {
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: roma,
+        receipt_id: receipt.id,
+      }),
+    ).rejects.toThrow(/forbidden/);
+
+    const visible = (await mcp.call('workstream.get', {
+      workspace_id: workspaceId,
+      project_id: projectId,
+      actor_subject_id: owner,
+      receipt_id: receipt.id,
+    })) as { id: string };
+    expect(visible.id).toBe(receipt.id);
+  });
 });
