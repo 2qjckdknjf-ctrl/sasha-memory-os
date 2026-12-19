@@ -13,6 +13,9 @@ milestone and does not replace the frozen retrieval gates.
   artifact digest. The matching SQL change is
   `20261219060000_m20_learning_source_sha_pin.sql`. It was applied after
   PR #150 merged and trusted main CI passed.
+- `learning.propose` requires the caller's current project memory-write ACL on the
+  HTTP and Cursor MCP paths, matching the SQL `has_acl` write check. A missing
+  `project_id` is rejected before the revision is stored.
 - Promotion requires an independent reviewer. The author cannot approve the revision.
 - Review, promote, revoke, and rollback require the workspace owner. Outside local
   mode the HTTP learning routes also require the API secret.
