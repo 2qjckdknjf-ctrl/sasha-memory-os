@@ -72,7 +72,7 @@ const SECRET_PATTERN =
   /(?:sk-[A-Za-z0-9]{8,}|Bearer\s+[A-Za-z0-9._\-]+|MEMORY_OS_API_SECRET|service_role|BEGIN (?:RSA |OPENSSH )?PRIVATE KEY)/i;
 /** Command-shaped shell or network instructions. Mentions such as "curl" stay allowed. */
 export const LEARNING_EXECUTABLE_PATTERN =
-  /(?:^|\n)\s*#!\/|(?:^|\n)\s*(?:ba)?sh\s+-c\b|```(?:ba)?sh\b|\/bin\/(?:ba)?sh\b|\brm\s+-rf\b|\b(?:curl|wget)\s+(?:-[A-Za-z]|https?:\/\/)|\beval\s*\(|\bnc\s+-[A-Za-z]|\/dev\/tcp\//i;
+  /(?:^|\n)[ \t]*#!\/|(?:^|\n)[ \t]*(?:ba)?sh[ \t]+-c\b|```(?:ba)?sh\b|\/bin\/(?:ba)?sh\b|\brm[ \t]+-rf\b|\b(?:curl|wget)[ \t]+(?:-[A-Za-z]|https?:\/\/)|\beval[ \t]*\(|\bnc[ \t]+-[A-Za-z]|\/dev\/tcp\//i;
 
 export function learningContentDigest(content: string): string {
   return sha256Hex(content);

