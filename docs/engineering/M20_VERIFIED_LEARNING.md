@@ -35,7 +35,7 @@ milestone and does not replace the frozen retrieval gates.
   verified source, independent reviewer, and for a lesson the passed tests,
   matching source SHA, and artifact digest. An ineligible promoted row is hidden.
   The matching SQL change is `20261219070000_m20_learning_resolve_eligibility.sql`.
-  It is not applied until the slice PR is merged and trusted main CI passes.
+  It was applied after PR #152 merged and trusted main CI passed.
 - A consolidation proposal stays a memory-conflict candidate. Approving that
   proposal does not promote a learning revision.
 - Revoke stops the next consumer resolve. Rollback does not restore a revoked grant.
@@ -77,6 +77,16 @@ Live checks: `source_sha` is present, the previous propose signatures are gone,
 propose, review, and promote reject a source SHA mismatch, the artifact digest
 pin and executable-content guard remain, `learning_revisions` RLS stays forced,
 and `anon` plus `authenticated` cannot execute the new propose RPC.
+
+`20261219070000_m20_learning_resolve_eligibility.sql` was applied to the same
+project only after PR #152 merged as `a55d9a8` and trusted main CI run
+`50458104336` passed:
+`m20_live_retrieval=pass warmup_ms=1444 samples=12 failed=0 p95_ms=920 threshold_ms=2000`.
+Live migration record: `20261219071243` / `m20_learning_resolve_eligibility`.
+Live checks: resolve still requires current project memory-read ACL, hides a
+promoted row whose source is not verified or whose reviewer is the author,
+rechecks lesson source SHA and artifact digest, `learning_revisions` RLS stays
+forced, and `anon` plus `authenticated` cannot execute the resolve RPC.
 
 The earlier main CI run `50428307912` on `ad3967b` remains failed:
 `samples=12 failed=0 p95_ms=2296 threshold_ms=2000`. That receipt was not
