@@ -333,18 +333,8 @@ function standaloneWordIndex(value: string, word: string, from = 0): number {
   return -1;
 }
 
-function hasMilestoneMarker(title: string): boolean {
+function hasMDigitMilestoneToken(title: string): boolean {
   const lower = title.toLowerCase();
-  if (
-    standaloneWordIndex(lower, 'merged') >= 0 ||
-    standaloneWordIndex(lower, 'applied') >= 0
-  ) {
-    return true;
-  }
-  const liveAt = standaloneWordIndex(lower, 'live');
-  if (liveAt >= 0 && standaloneWordIndex(lower, 'pass', liveAt + 4) >= 0) {
-    return true;
-  }
   for (let index = 0; index < lower.length - 1; index += 1) {
     if (lower[index] !== 'm') continue;
     const previous = index > 0 ? lower.charCodeAt(index - 1) : -1;
@@ -362,6 +352,71 @@ function hasMilestoneMarker(title: string): boolean {
     if (!isAsciiAlphaNumericCode(following)) return true;
   }
   return false;
+}
+
+function hasLivePassMarker(title: string): boolean {
+  const lower = title.toLowerCase();
+  const liveAt = standaloneWordIndex(lower, 'live');
+  return liveAt >= 0 && standaloneWordIndex(lower, 'pass', liveAt + 4) >= 0;
+}
+
+function isPlanningOrNegatedMilestone(title: string, content: string): boolean {
+  const titleLower = title.toLowerCase();
+  const haystack = `${title}\n${content}`.toLowerCase();
+  if (standaloneWordIndex(titleLower, 'planning') >= 0) return true;
+  return [
+    'planning_decision',
+    'planning reconciliation',
+    'дополнение к плану',
+    'решение о планировании',
+    'это не milestone',
+    'не milestone',
+    'не runtime milestone',
+    'not a milestone',
+    'not runtime milestone',
+    'не новый live pass',
+  ].some((marker) => haystack.includes(marker));
+}
+
+function isFutureRecord(recordedAt: string | null, now: Date): boolean {
+  const recordedMs = dateMs(recordedAt);
+  return recordedMs !== null && recordedMs > now.getTime();
+}
+
+function isRuntimeFreshnessSource(
+  memory: JsonRecord,
+  now: Date,
+): boolean {
+  return (
+    !isPlanningOrNegatedMilestone(
+      stringOf(memory.title),
+      stringOf(memory.content),
+    ) && !isFutureRecord(memoryRecordedAt(memory), now)
+  );
+}
+
+function isAcceptedRuntimeMilestone(memory: JsonRecord, now: Date): boolean {
+  const title = stringOf(memory.title);
+  const content = stringOf(memory.content);
+  if (isPlanningOrNegatedMilestone(title, content)) return false;
+  if (isFutureRecord(memoryRecordedAt(memory), now)) return false;
+  if (hasLivePassMarker(title)) return true;
+  const lower = title.toLowerCase();
+  const hasMDigit = hasMDigitMilestoneToken(title);
+  const hasReceipt = standaloneWordIndex(lower, 'receipt') >= 0;
+  const hasMilestoneWord = standaloneWordIndex(lower, 'milestone') >= 0;
+  const merged = standaloneWordIndex(lower, 'merged') >= 0;
+  const applied = standaloneWordIndex(lower, 'applied') >= 0;
+  if (
+    hasMDigit &&
+    (hasReceipt || hasMilestoneWord || merged || applied)
+  ) {
+    return true;
+  }
+  return (
+    (merged || applied) &&
+    Boolean(githubPullRequestUrl(content) || mergeShaFromContent(content))
+  );
 }
 
 function githubPullRequestUrl(content: string): string | null {
@@ -580,7 +635,7 @@ export function buildProjectContextPack(
   );
   const milestoneSource =
     canonicalCandidates.find((memory) =>
-      hasMilestoneMarker(stringOf(memory.title))
+      isAcceptedRuntimeMilestone(memory, now)
     ) ?? null;
   const milestoneCitation = milestoneSource
     ? citationForMemory(milestoneSource, projectId)
@@ -810,11 +865,13 @@ export function buildProjectContextPack(
     isNormalizedTextClipped(stateRow.summary, 220) ||
     isNormalizedTextClipped(stateRow.id, 128) ||
     isNormalizedTextClipped(handoffRow.id, 128);
-  const newestSource = [...allSources].sort(
-    (left, right) =>
-      (dateMs(memoryRecordedAt(right)) ?? 0) -
-      (dateMs(memoryRecordedAt(left)) ?? 0),
-  )[0];
+  const newestSource = [...allSources]
+    .filter((memory) => isRuntimeFreshnessSource(memory, now))
+    .sort(
+      (left, right) =>
+        (dateMs(memoryRecordedAt(right)) ?? 0) -
+        (dateMs(memoryRecordedAt(left)) ?? 0),
+    )[0];
   const newestMemoryCitation = newestSource
     ? citationForMemory(newestSource, projectId)
     : null;

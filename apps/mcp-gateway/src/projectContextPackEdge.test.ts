@@ -438,6 +438,59 @@ describe("Edge project context pack", () => {
     }
   });
 
+  it("keeps planning and negated records from becoming the current milestone", () => {
+    const raw = {
+      projectId,
+      decisions: [
+        {
+          ...memory(
+            "planning-0512",
+            "SASHA MEMORY OS — PLANNING RECONCILIATION 2026-12-05 — M20 / MEM-1203-01",
+            "2026-12-10T10:00:00Z",
+          ),
+          content:
+            "Тип: подтверждённое решение о планировании. Это не milestone, не свидетельство реализации и не разрешение на выпуск.\nNext canonical slice: WRONG_PLANNING_NEXT",
+        },
+        {
+          ...memory(
+            "negated-milestone",
+            "M20.4 is not a milestone",
+            "2026-12-09T10:00:00Z",
+          ),
+          content: "This note is not runtime milestone evidence.",
+        },
+        {
+          ...memory("future-live-pass", "M20.5 LIVE PASS", "2026-12-20T10:00:00Z"),
+          content: "Next canonical slice: FUTURE_NEXT",
+        },
+        {
+          ...memory(
+            "accepted-runtime",
+            "M20.4 privacy compliance LIVE PASS",
+            "2026-11-26T10:00:00Z",
+          ),
+          content: "Next canonical slice: RIGHT_RUNTIME_NEXT",
+        },
+      ],
+      tasks: [],
+      facts: [],
+    };
+    const options = {
+      projectId,
+      now: new Date("2026-12-10T12:00:00Z"),
+    };
+    const result = buildEdgeProjectContextPack(raw, options);
+
+    expect(result.currentMilestone?.id).toBe("accepted-runtime");
+    expect(result.nextWork[0]?.text).toBe("RIGHT_RUNTIME_NEXT");
+    expect(result.sourceFreshness.newestRecordedAt).toBe(
+      "2026-11-26T10:00:00Z",
+    );
+    expect(result.sourceFreshness.citations).toEqual(["memory:accepted-runtime"]);
+    expect(result.sourceFreshness.status).toBe("stale");
+    expect(result).toEqual(buildProjectContextPack(raw, options));
+  });
+
   it("matches shared M-digit milestone token boundaries", () => {
     const raw = {
       projectId,
