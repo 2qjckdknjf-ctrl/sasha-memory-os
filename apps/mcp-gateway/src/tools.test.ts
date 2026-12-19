@@ -742,6 +742,13 @@ describe('mcp gateway alpha', () => {
       actor_subject_id: chatgpt,
       idempotency_key: 'mcp-dup-2',
     });
+    const planned = (await mcp.call('consolidation.run', {
+      workspace_id: workspaceId,
+      actor_subject_id: owner,
+    })) as { planned: number; applied: unknown[] };
+    expect(planned.planned).toBeGreaterThanOrEqual(1);
+    expect(planned.applied).toHaveLength(0);
+
     const report = (await mcp.call('consolidation.run', {
       workspace_id: workspaceId,
       actor_subject_id: owner,
