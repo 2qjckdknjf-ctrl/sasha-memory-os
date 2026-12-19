@@ -42,6 +42,7 @@ const READ_ONLY_TOOLS = new Set<string>([
   'jobs.get',
   'outbox.list_pending',
   'extraction.preview',
+  'workstream.get',
 ]);
 
 export type McpProfile = {
