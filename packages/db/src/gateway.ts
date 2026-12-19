@@ -2595,6 +2595,7 @@ export class SupabaseMemoryGateway {
     content: string;
     contentDigest?: string | null;
     testedSha?: string | null;
+    sourceSha?: string | null;
     artifactDigest?: string | null;
     failureEvidence?: string | null;
     passAfterEvidence?: string | null;
@@ -2618,6 +2619,7 @@ export class SupabaseMemoryGateway {
       p_content: input.content,
       p_content_digest: input.contentDigest ?? null,
       p_tested_sha: input.testedSha ?? null,
+      p_source_sha: input.sourceSha ?? null,
       p_artifact_digest: input.artifactDigest ?? null,
       p_failure_evidence: input.failureEvidence ?? null,
       p_pass_after_evidence: input.passAfterEvidence ?? null,

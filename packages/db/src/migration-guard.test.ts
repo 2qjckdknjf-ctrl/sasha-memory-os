@@ -797,6 +797,29 @@ describe('M20 learning artifact digest pin', () => {
   });
 });
 
+describe('M20 learning source sha pin', () => {
+  const sql = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../supabase/migrations/20261219060000_m20_learning_source_sha_pin.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+  it('requires the lesson source sha to equal the tested sha', () => {
+    expect(sql).toContain('source_sha');
+    expect(sql).toContain('source sha mismatch');
+    expect(sql).toContain('lesson requires an exact source sha');
+    expect(sql).toContain('artifact digest mismatch');
+    expect(sql).toContain('learning content must not contain executable instructions');
+    expect(sql).toContain('TO service_role');
+    expect(sql).toContain('FROM PUBLIC, anon, authenticated');
+    expect(sql).not.toContain('memory-mcp');
+  });
+});
+
 describe('M20 isolated workstream receipt migration guards', () => {
   const sql = readFileSync(
     fileURLToPath(

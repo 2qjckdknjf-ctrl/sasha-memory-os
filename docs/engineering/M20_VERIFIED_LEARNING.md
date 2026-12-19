@@ -7,8 +7,12 @@ milestone and does not replace the frozen retrieval gates.
 
 - Versioned `skill`, canonical `master_prompt`, and `lesson` revisions store a
   content digest, provenance, scope, expiry, allowed principals, and rollback parent.
-- A lesson also stores the exact tested SHA, artifact digest, original failure,
-  and pass-after evidence.
+- A lesson also stores the exact tested SHA, the source commit SHA, artifact
+  digest, original failure, and pass-after evidence. The source SHA must equal
+  the tested SHA. That check is separate from the content digest and the
+  artifact digest. The matching SQL change is
+  `20261219060000_m20_learning_source_sha_pin.sql` and is not applied until
+  that slice is merged and trusted main CI passes.
 - Promotion requires an independent reviewer. The author cannot approve the revision.
 - Review, promote, revoke, and rollback require the workspace owner. Outside local
   mode the HTTP learning routes also require the API secret.
