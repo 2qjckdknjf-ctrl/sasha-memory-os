@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { learningContentDigest } from '@memory-os/domain';
 import { createApp } from './app.js';
 
@@ -10,7 +10,29 @@ const chatgpt = '33333333-3333-4333-8333-333333333302';
 const sha = 'a'.repeat(40);
 const content = 'Keep the failed assertion and the passing rerun.';
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('verified learning API', () => {
+  it('rejects learning mutations without the API secret outside local mode', async () => {
+    vi.stubEnv('MEMORY_OS_ENV', 'production');
+    vi.stubEnv('MEMORY_OS_REQUIRE_API_AUTH', '');
+    vi.stubEnv('MEMORY_OS_API_SECRET', 'learning-secret');
+    const app = createApp({});
+    const response = await app.request('/v1/learning/revisions/missing/review', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': owner },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: owner,
+        decision: 'approve',
+        expected_digest: 'a'.repeat(64),
+      }),
+    });
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ error: 'unauthorized' });
+  });
+
   it('lets an independent owner promote a lesson and hides it after revoke', async () => {
     const app = createApp({});
     const proposed = await app.request('/v1/learning/revisions', {

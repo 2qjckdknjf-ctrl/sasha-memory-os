@@ -742,6 +742,8 @@ describe('M20 verified learning registry migration guards', () => {
     expect(sql).toContain('app.api_revoke_learning_revision');
     expect(sql).toContain('app.api_rollback_learning_revision');
     expect(sql).toContain('self-approval is forbidden');
+    expect(sql).toContain('learning evidence must be sanitized');
+    expect(sql).toContain("s.external_key = 'owner'");
     expect(sql).toContain('rollback cannot restore a revoked grant');
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).toContain('TO service_role');

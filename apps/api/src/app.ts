@@ -2126,6 +2126,7 @@ export function createApp(options?: {
   app.use('/v1/roma/project-health/schedules', requireHttpApiSecret);
   app.use('/v1/export/*', requireHttpApiSecret);
   app.use('/v1/privacy/*', requireHttpApiSecret);
+  app.use('/v1/learning/*', requireHttpApiSecret);
 
   app.post('/v1/webhooks/:connectorId', async (c) => {
     const connectorId = c.req.param('connectorId');

@@ -143,6 +143,10 @@ BEGIN
   IF v_content ~* '(sk-[A-Za-z0-9]{8,}|Bearer[[:space:]]+[A-Za-z0-9._-]+|MEMORY_OS_API_SECRET|service_role|BEGIN (RSA |OPENSSH )?PRIVATE KEY)' THEN
     RAISE EXCEPTION 'learning content must be sanitized';
   END IF;
+  IF coalesce(p_failure_evidence, '') ~* '(sk-[A-Za-z0-9]{8,}|Bearer[[:space:]]+[A-Za-z0-9._-]+|MEMORY_OS_API_SECRET|service_role|BEGIN (RSA |OPENSSH )?PRIVATE KEY)'
+    OR coalesce(p_pass_after_evidence, '') ~* '(sk-[A-Za-z0-9]{8,}|Bearer[[:space:]]+[A-Za-z0-9._-]+|MEMORY_OS_API_SECRET|service_role|BEGIN (RSA |OPENSSH )?PRIVATE KEY)' THEN
+    RAISE EXCEPTION 'learning evidence must be sanitized';
+  END IF;
   v_key := CASE WHEN p_kind = 'master_prompt' THEN 'canonical' ELSE nullif(btrim(coalesce(p_key, '')), '') END;
   IF v_key IS NULL THEN
     RAISE EXCEPTION 'key required';
@@ -244,6 +248,15 @@ BEGIN
   IF NOT app.is_workspace_member(p_workspace_id) THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.subjects s
+    WHERE s.id = p_subject_id
+      AND s.workspace_id = p_workspace_id
+      AND s.kind = 'user'
+      AND s.external_key = 'owner'
+  ) THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
   SELECT * INTO v_row FROM public.learning_revisions WHERE id = p_revision_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'learning revision not found';
@@ -303,6 +316,15 @@ BEGIN
   PERFORM app.assert_api_secret(p_secret);
   PERFORM app.with_subject(p_subject_id);
   IF NOT app.is_workspace_member(p_workspace_id) THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.subjects s
+    WHERE s.id = p_subject_id
+      AND s.workspace_id = p_workspace_id
+      AND s.kind = 'user'
+      AND s.external_key = 'owner'
+  ) THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
   END IF;
   SELECT * INTO v_row FROM public.learning_revisions WHERE id = p_revision_id FOR UPDATE;
@@ -430,6 +452,15 @@ BEGIN
   IF NOT app.is_workspace_member(p_workspace_id) THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.subjects s
+    WHERE s.id = p_subject_id
+      AND s.workspace_id = p_workspace_id
+      AND s.kind = 'user'
+      AND s.external_key = 'owner'
+  ) THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
   SELECT * INTO v_row FROM public.learning_revisions WHERE id = p_revision_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'learning revision not found';
@@ -465,6 +496,15 @@ BEGIN
   PERFORM app.assert_api_secret(p_secret);
   PERFORM app.with_subject(p_subject_id);
   IF NOT app.is_workspace_member(p_workspace_id) THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.subjects s
+    WHERE s.id = p_subject_id
+      AND s.workspace_id = p_workspace_id
+      AND s.kind = 'user'
+      AND s.external_key = 'owner'
+  ) THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
   END IF;
   SELECT * INTO v_row FROM public.learning_revisions WHERE id = p_revision_id FOR UPDATE;

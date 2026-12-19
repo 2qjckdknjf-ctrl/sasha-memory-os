@@ -255,13 +255,21 @@ describe('verified learning registry', () => {
     ).toThrow(/already exists/);
   });
 
-  it('rejects unsanitized content and stale grants', () => {
+  it('rejects unsanitized content, evidence, and stale grants', () => {
     const registry = new LearningRegistry();
     expect(() =>
       registry.propose(
         lessonInput({
           content: 'token Bearer abc.def',
           idempotencyKey: 'secret',
+        }),
+      ),
+    ).toThrow(/sanitized/);
+    expect(() =>
+      registry.propose(
+        lessonInput({
+          failureEvidence: 'log contained service_role token',
+          idempotencyKey: 'secret-evidence',
         }),
       ),
     ).toThrow(/sanitized/);

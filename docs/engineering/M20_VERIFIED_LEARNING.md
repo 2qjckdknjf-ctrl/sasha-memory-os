@@ -10,6 +10,9 @@ runtime milestone and does not replace the frozen retrieval gates.
 - A lesson also stores the exact tested SHA, artifact digest, original failure,
   and pass-after evidence.
 - Promotion requires an independent reviewer. The author cannot approve the revision.
+- Review, promote, revoke, and rollback require the workspace owner. Outside local
+  mode the HTTP learning routes also require the API secret.
+- Lesson failure and pass-after evidence use the same secret sanitizer as content.
 - Failed tests, candidate/disputed/retracted sources, self-approval, wrong project,
   stale grants, and digest or SHA mismatch do not export.
 - Replay of the same idempotency key or promotion returns one logical artifact.

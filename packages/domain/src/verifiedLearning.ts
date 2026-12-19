@@ -189,6 +189,12 @@ export function assertSanitizedLearningContent(content: string): void {
   }
 }
 
+export function assertSanitizedLearningEvidence(evidence: string | null | undefined): void {
+  if (evidence && SECRET_PATTERN.test(evidence)) {
+    throw new Error('learning evidence must be sanitized');
+  }
+}
+
 function assertLessonEvidence(input: {
   kind: LearningKind;
   testedSha: string | null;
@@ -207,6 +213,8 @@ function assertLessonEvidence(input: {
   if (!input.failureEvidence?.trim() || !input.passAfterEvidence?.trim()) {
     throw new Error('lesson requires failure and pass-after evidence');
   }
+  assertSanitizedLearningEvidence(input.failureEvidence);
+  assertSanitizedLearningEvidence(input.passAfterEvidence);
   if (!input.testsPassed) {
     throw new Error('lesson tests did not pass');
   }
@@ -239,6 +247,8 @@ export class LearningRegistry {
     if (content.length > 4000) throw new Error('learning content exceeds 4000 characters');
     if (input.sanitized !== true) throw new Error('learning content must be sanitized');
     assertSanitizedLearningContent(content);
+    assertSanitizedLearningEvidence(input.failureEvidence);
+    assertSanitizedLearningEvidence(input.passAfterEvidence);
 
     const key =
       input.kind === 'master_prompt'
