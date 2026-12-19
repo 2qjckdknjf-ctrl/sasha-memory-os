@@ -20,7 +20,7 @@
 ## Cursor Cloud specific instructions
 
 - Toolchain: Node 22 is preinstalled. The repo pins `pnpm@9.15.9` via `packageManager`, but the default `pnpm` on PATH may be a mismatched nvm version. Prefer `corepack pnpm@9.15.9 <cmd>` or `npx pnpm@9.15.9 <cmd>`.
-- Standard commands live in `README.md` and root `package.json` scripts (`typecheck`, `test`, `dev:api`, `dev:web`). `pnpm lint` is a placeholder no-op.
+- Standard commands live in `README.md` and root `package.json` scripts (`typecheck`, `lint`, `test`, `dev:api`, `dev:web`). `pnpm lint` runs `eslint --max-warnings=0 .`.
 - The API can boot without secrets in seeded in-memory `backend=memory-store` mode when Supabase env + `MEMORY_OS_API_SECRET` are not all set (`apps/api/src/server.ts`). Verify via `GET /health`.
 - With `MEMORY_OS_ENV` unset/`local` (default), owner/cron ops routes do not require the API secret (`apps/api/src/httpAuth.ts`).
 - Dev servers: `dev:api` on `:8787`; `dev:web` on `:5173` proxies `/v1` and `/health` to `:8787`. Start the API first.
