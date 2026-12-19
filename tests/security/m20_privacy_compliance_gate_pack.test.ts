@@ -224,7 +224,7 @@ describe('M20.4 privacy and compliance gate', () => {
       readAfterWrite: true,
     });
     expect(current.supabase.latestMigration).toBe(
-      '20261219050000_m20_learning_artifact_digest_pin.sql',
+      '20261219060000_m20_learning_source_sha_pin.sql',
     );
     expect(current.tests.m20PrivacyComplianceSql).toBe(
       'tests/security/m20_privacy_compliance_cases.sql',

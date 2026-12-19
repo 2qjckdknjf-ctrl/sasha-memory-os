@@ -6864,6 +6864,7 @@ export function createApp(options?: {
           content: String(body.content ?? ''),
           contentDigest: typeof body.content_digest === 'string' ? body.content_digest : null,
           testedSha: typeof body.tested_sha === 'string' ? body.tested_sha : null,
+          sourceSha: typeof body.source_sha === 'string' ? body.source_sha : null,
           artifactDigest: typeof body.artifact_digest === 'string' ? body.artifact_digest : null,
           failureEvidence: typeof body.failure_evidence === 'string' ? body.failure_evidence : null,
           passAfterEvidence:
@@ -6891,6 +6892,7 @@ export function createApp(options?: {
         content: String(body.content ?? ''),
         contentDigest: typeof body.content_digest === 'string' ? body.content_digest : undefined,
         testedSha: typeof body.tested_sha === 'string' ? body.tested_sha : null,
+        sourceSha: typeof body.source_sha === 'string' ? body.source_sha : null,
         artifactDigest: typeof body.artifact_digest === 'string' ? body.artifact_digest : null,
         failureEvidence: typeof body.failure_evidence === 'string' ? body.failure_evidence : null,
         passAfterEvidence:

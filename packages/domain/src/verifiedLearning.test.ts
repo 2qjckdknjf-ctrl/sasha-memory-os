@@ -26,6 +26,7 @@ function lessonInput(
     content,
     contentDigest: learningContentDigest(content),
     testedSha: sha,
+    sourceSha: sha,
     artifactDigest: artifact,
     failureEvidence: 'test failed on the recorded sha',
     passAfterEvidence: 'same test passed on the recorded sha',
@@ -359,6 +360,26 @@ describe('verified learning registry', () => {
         principalSubjectId: consumer,
       }),
     ).toBeNull();
+  });
+
+  it('rejects a lesson when the source sha does not match the tested sha', () => {
+    const registry = new LearningRegistry();
+    expect(() =>
+      registry.propose(
+        lessonInput({
+          sourceSha: 'c'.repeat(40),
+          idempotencyKey: 'source-mismatch',
+        }),
+      ),
+    ).toThrow(/source sha mismatch/);
+    expect(() =>
+      registry.propose(
+        lessonInput({
+          sourceSha: null,
+          idempotencyKey: 'source-missing',
+        }),
+      ),
+    ).toThrow(/exact source sha/);
   });
 
   it('rejects lesson approval and promotion when the artifact digest does not match', () => {

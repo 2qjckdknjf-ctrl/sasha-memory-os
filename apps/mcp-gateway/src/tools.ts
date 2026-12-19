@@ -1307,6 +1307,7 @@ export const mcpTools: McpTool[] = [
         content: { type: 'string' },
         content_digest: { type: 'string' },
         tested_sha: { type: 'string' },
+        source_sha: { type: 'string' },
         artifact_digest: { type: 'string' },
         failure_evidence: { type: 'string' },
         pass_after_evidence: { type: 'string' },
@@ -3260,6 +3261,7 @@ async function callLearningTool(
           content: String(args.content ?? ''),
           contentDigest: typeof args.content_digest === 'string' ? args.content_digest : null,
           testedSha: typeof args.tested_sha === 'string' ? args.tested_sha : null,
+          sourceSha: typeof args.source_sha === 'string' ? args.source_sha : null,
           artifactDigest: typeof args.artifact_digest === 'string' ? args.artifact_digest : null,
           failureEvidence:
             typeof args.failure_evidence === 'string' ? args.failure_evidence : null,
@@ -3287,6 +3289,7 @@ async function callLearningTool(
         content: String(args.content ?? ''),
         contentDigest: typeof args.content_digest === 'string' ? args.content_digest : undefined,
         testedSha: typeof args.tested_sha === 'string' ? args.tested_sha : null,
+        sourceSha: typeof args.source_sha === 'string' ? args.source_sha : null,
         artifactDigest: typeof args.artifact_digest === 'string' ? args.artifact_digest : null,
         failureEvidence: typeof args.failure_evidence === 'string' ? args.failure_evidence : null,
         passAfterEvidence:

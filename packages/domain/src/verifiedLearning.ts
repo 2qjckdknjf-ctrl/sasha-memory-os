@@ -23,6 +23,7 @@ export interface LearningRevision {
   content: string;
   contentDigest: string;
   testedSha: string | null;
+  sourceSha: string | null;
   artifactDigest: string | null;
   failureEvidence: string | null;
   passAfterEvidence: string | null;
@@ -51,6 +52,7 @@ export interface ProposeLearningInput {
   content: string;
   contentDigest?: string;
   testedSha?: string | null;
+  sourceSha?: string | null;
   artifactDigest?: string | null;
   failureEvidence?: string | null;
   passAfterEvidence?: string | null;
@@ -242,6 +244,23 @@ function assertDigestMatches(revision: LearningRevision): void {
   }
 }
 
+function assertLessonSourcePin(revision: {
+  kind: LearningKind;
+  testedSha: string | null;
+  sourceSha: string | null;
+}): void {
+  if (revision.kind !== 'lesson') return;
+  if (!revision.testedSha || !SHA_PATTERN.test(revision.testedSha)) {
+    throw new Error('lesson requires an exact tested sha');
+  }
+  if (!revision.sourceSha || !SHA_PATTERN.test(revision.sourceSha)) {
+    throw new Error('lesson requires an exact source sha');
+  }
+  if (revision.sourceSha !== revision.testedSha) {
+    throw new Error('source sha mismatch');
+  }
+}
+
 function assertLessonArtifactPin(
   revision: LearningRevision,
   expectedArtifactDigest: string | null | undefined,
@@ -292,11 +311,13 @@ export class LearningRegistry {
     if (existingId) {
       const existing = this.revisions.get(existingId);
       if (!existing) throw new Error('idempotency index corrupt');
+      const replaySourceSha = input.sourceSha?.trim().toLowerCase() || null;
       if (
         existing.contentDigest !== digest ||
         existing.kind !== input.kind ||
         existing.key !== key ||
-        existing.projectId !== projectId
+        existing.projectId !== projectId ||
+        existing.sourceSha !== replaySourceSha
       ) {
         throw new Error('idempotency key reused with different learning content');
       }
@@ -317,6 +338,8 @@ export class LearningRegistry {
     }
 
     const testedSha = input.testedSha?.trim().toLowerCase() || null;
+    const sourceSha = input.sourceSha?.trim().toLowerCase() || null;
+    assertLessonSourcePin({ kind: input.kind, testedSha, sourceSha });
     const artifactDigest = input.artifactDigest?.trim().toLowerCase() || null;
     const revisionNumber =
       [...this.revisions.values()].filter(
@@ -337,6 +360,7 @@ export class LearningRegistry {
       content,
       contentDigest: digest,
       testedSha,
+      sourceSha,
       artifactDigest,
       failureEvidence: input.failureEvidence?.trim() || null,
       passAfterEvidence: input.passAfterEvidence?.trim() || null,
@@ -393,6 +417,7 @@ export class LearningRegistry {
     if (revision.sourceStatus !== 'verified') {
       throw new Error('unverified source cannot be approved');
     }
+    assertLessonSourcePin(revision);
     assertLessonArtifactPin(revision, input.expectedArtifactDigest);
     revision.status = 'approved';
     revision.reviewerSubjectId = input.reviewerSubjectId;
@@ -431,6 +456,7 @@ export class LearningRegistry {
       throw new Error('learning grant is stale');
     }
     assertLessonEvidence(revision);
+    assertLessonSourcePin(revision);
     if (revision.kind === 'lesson') {
       const expectedSha = input.expectedSha?.trim().toLowerCase() ?? '';
       if (!expectedSha || expectedSha !== revision.testedSha) {
