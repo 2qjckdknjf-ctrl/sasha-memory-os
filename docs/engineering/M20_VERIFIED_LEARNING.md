@@ -1,7 +1,7 @@
 # M20 — verified learning registry (MEM-1202-01 / MEM-1203-01)
 
-Status: implementation slice on `cursor/m20-verified-learning-349c`. This is not a
-runtime milestone and does not replace the frozen retrieval gates.
+Status: merged on `main` as `ad3967b` (PR #137). This is not a runtime
+milestone and does not replace the frozen retrieval gates.
 
 ## Contract
 
@@ -24,8 +24,22 @@ runtime milestone and does not replace the frozen retrieval gates.
 
 ## Apply boundary
 
-Do not apply `20261219020000_m20_verified_learning_registry.sql` or deploy Edge
-changes before this slice is merged and required CI has passed. Live Memory OS
-bootstrap remains blocked in this environment without `MEMORY_OS_API_SECRET`.
+`20261219020000_m20_verified_learning_registry.sql` was applied to project
+`sasha-memory-os` (`vpxblcxsvlylqyldiuwr`) only after PR #138 merged as
+`51719ef` and trusted main CI run `50430999445` passed. Live migration record:
+`20261219022416` / `m20_verified_learning_registry`.
+
+The earlier main CI run `50428307912` on `ad3967b` remains failed:
+`samples=12 failed=0 p95_ms=2296 threshold_ms=2000`. That receipt was not
+retried and is not replaced by the later pass
+`m20_live_retrieval=pass warmup_ms=1276 samples=12 failed=0 p95_ms=1247 threshold_ms=2000`.
+The 2000 ms threshold is unchanged.
+
+Live checks after apply: `learning_revisions` has RLS enabled and forced.
+`anon` and `authenticated` cannot execute the learning RPCs; `service_role` can.
+ChatGPT Mode A stays exactly seven tools. `memory-mcp` remains version 20 and
+does not expose learning tools. A live RPC exercise was not run from this
+environment because `MEMORY_OS_API_SECRET` is unset. Live Memory OS bootstrap
+and `store-decision` writeback remain blocked for the same reason.
 The optional CSP adapter MEM-1210-01 is not part of this slice and is not a
 release dependency.
