@@ -6940,6 +6940,17 @@ export function createApp(options?: {
     if (authz.subjectId !== actorSubjectId) return c.json({ error: 'forbidden' }, 403);
     const workspaceId = String(body.workspace_id ?? seedWorkspace);
     const projectId = String(body.project_id ?? '');
+    if (!projectId) return c.json({ error: 'project_id required' }, 400);
+    if (
+      !authorize(authz, {
+        resourceType: 'memory',
+        action: 'read',
+        projectId,
+        sensitivity: 'internal',
+      })
+    ) {
+      return c.json({ error: 'forbidden' }, 403);
+    }
     const gw = c.get('gateway');
     try {
       if (gw) {
