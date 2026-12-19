@@ -751,6 +751,30 @@ describe('M20 verified learning registry migration guards', () => {
   });
 });
 
+describe('M20 learning executable-instruction guard', () => {
+  const sql = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../supabase/migrations/20261219040000_m20_learning_executable_guard.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+  it('rejects executable learning content on insert, promote, and resolve', () => {
+    expect(sql).toContain('app.learning_content_has_executable');
+    expect(sql).toContain('learning content must not contain executable instructions');
+    expect(sql).toContain('trg_reject_executable_learning_content');
+    expect(sql).toContain('app.api_promote_learning_revision');
+    expect(sql).toContain('app.api_resolve_learning_revision');
+    expect(sql).toContain('RETURN NULL');
+    expect(sql).toContain('TO service_role');
+    expect(sql).toContain('FROM PUBLIC, anon, authenticated');
+    expect(sql).not.toContain('memory-mcp');
+  });
+});
+
 describe('M20 isolated workstream receipt migration guards', () => {
   const sql = readFileSync(
     fileURLToPath(

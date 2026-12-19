@@ -70,6 +70,9 @@ const SHA_PATTERN = /^[0-9a-f]{40}$|^[0-9a-f]{64}$/;
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
 const SECRET_PATTERN =
   /(?:sk-[A-Za-z0-9]{8,}|Bearer\s+[A-Za-z0-9._\-]+|MEMORY_OS_API_SECRET|service_role|BEGIN (?:RSA |OPENSSH )?PRIVATE KEY)/i;
+/** Command-shaped shell or network instructions. Mentions such as "curl" stay allowed. */
+export const LEARNING_EXECUTABLE_PATTERN =
+  /(?:^|\n)[ \t]*#!\/|(?:^|\n)[ \t]*(?:ba)?sh[ \t]+-c\b|```(?:ba)?sh\b|\/bin\/(?:ba)?sh\b|\brm[ \t]+-rf\b|\b(?:curl|wget)[ \t]+(?:-[A-Za-z]|https?:\/\/)|\beval[ \t]*\(|\bnc[ \t]+-[A-Za-z]|\/dev\/tcp\//i;
 
 export function learningContentDigest(content: string): string {
   return sha256Hex(content);
@@ -183,9 +186,16 @@ function assertSourceStatus(
   }
 }
 
+export function learningContentHasExecutableInstruction(content: string): boolean {
+  return LEARNING_EXECUTABLE_PATTERN.test(content);
+}
+
 export function assertSanitizedLearningContent(content: string): void {
   if (SECRET_PATTERN.test(content)) {
     throw new Error('learning content must be sanitized');
+  }
+  if (learningContentHasExecutableInstruction(content)) {
+    throw new Error('learning content must not contain executable instructions');
   }
 }
 
@@ -399,6 +409,7 @@ export class LearningRegistry {
       throw new Error('content digest mismatch');
     }
     assertDigestMatches(revision);
+    assertSanitizedLearningContent(revision.content);
     if (revision.sourceStatus !== 'verified') {
       throw new Error('unverified source cannot be promoted');
     }
@@ -447,6 +458,9 @@ export class LearningRegistry {
     const selected = matches[0] ?? null;
     if (!selected) return null;
     assertDigestMatches(selected);
+    if (learningContentHasExecutableInstruction(selected.content)) {
+      return null;
+    }
     void input.requestedLabel;
     return selected;
   }

