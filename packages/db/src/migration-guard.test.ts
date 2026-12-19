@@ -844,6 +844,27 @@ describe('M20 learning resolve eligibility guard', () => {
   });
 });
 
+describe('M20 workstream propose ACL guard', () => {
+  const sql = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../supabase/migrations/20261219080000_m20_workstream_propose_acl.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+  it('requires current project memory-write ACL before a receipt is proposed', () => {
+    expect(sql).toContain('app.api_propose_workstream_receipt');
+    expect(sql).toContain("app.has_acl(p_workspace_id, 'memory', 'write', p_project_id, 'internal')");
+    expect(sql).toContain('project_id required');
+    expect(sql).toContain('TO service_role');
+    expect(sql).toContain('FROM PUBLIC, anon, authenticated');
+    expect(sql).not.toContain('memory-mcp');
+  });
+});
+
 describe('M20 isolated workstream receipt migration guards', () => {
   const sql = readFileSync(
     fileURLToPath(

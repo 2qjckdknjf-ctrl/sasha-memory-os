@@ -143,4 +143,48 @@ describe('isolated workstream receipt API', () => {
     expect(revokedBody.error).toMatch(/revoked/);
     expect(revokedBody.receipt).toBeUndefined();
   });
+
+  it('refuses a workstream proposal when the caller lacks current project write ACL', async () => {
+    const app = createApp({});
+    const missingProject = await app.request('/v1/workstreams/receipts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': cursor },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        actor_subject_id: cursor,
+        workstream_id: 'grow-pilot',
+        task_id: 'task-acl',
+        agent_principal_id: cursor,
+        branch: 'cursor/example-349c',
+        run_id: 'run-missing-project',
+        source_snapshot_digest: 'a'.repeat(64),
+        artifact_digest: 'b'.repeat(64),
+        verdict: 'pass',
+        idempotency_key: 'api-receipt-missing-project',
+      }),
+    });
+    expect(missingProject.status).toBe(400);
+    await expect(missingProject.json()).resolves.toEqual({ error: 'project_id required' });
+
+    const stale = await app.request('/v1/workstreams/receipts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': roma },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: roma,
+        workstream_id: 'grow-pilot',
+        task_id: 'task-acl',
+        agent_principal_id: roma,
+        branch: 'cursor/example-349c',
+        run_id: 'run-stale-acl',
+        source_snapshot_digest: 'a'.repeat(64),
+        artifact_digest: 'b'.repeat(64),
+        verdict: 'pass',
+        idempotency_key: 'api-receipt-stale-acl',
+      }),
+    });
+    expect(stale.status).toBe(403);
+    await expect(stale.json()).resolves.toEqual({ error: 'forbidden' });
+  });
 });

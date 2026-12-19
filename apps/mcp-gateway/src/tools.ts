@@ -3486,6 +3486,16 @@ async function callWorkstreamTool(
 
   switch (name) {
     case 'workstream.propose': {
+      if (
+        !authorize(authz, {
+          resourceType: 'memory',
+          action: 'write',
+          projectId,
+          sensitivity: 'internal',
+        })
+      ) {
+        throw new Error('forbidden');
+      }
       const agentPrincipalId =
         typeof args.agent_principal_id === 'string' && args.agent_principal_id.trim()
           ? args.agent_principal_id
