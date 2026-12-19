@@ -126,4 +126,17 @@ describe('workstream MCP tools', () => {
       }),
     ).rejects.toThrow(/forbidden/);
   });
+
+  it('refuses propose when the caller lacks current project write ACL', async () => {
+    const mcp = createMcpHandlers({ profile: 'full', store: createSeededStore() });
+    await expect(
+      mcp.call('workstream.propose', {
+        ...receiptArgs,
+        actor_subject_id: roma,
+        agent_principal_id: roma,
+        run_id: 'run-stale-acl',
+        idempotency_key: 'mcp-receipt-stale-acl',
+      }),
+    ).rejects.toThrow(/forbidden/);
+  });
 });

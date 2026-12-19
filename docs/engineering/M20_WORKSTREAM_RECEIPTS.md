@@ -14,6 +14,11 @@ milestone and does not replace the frozen retrieval gates.
 - Acceptance requires the workspace owner, a passing verdict, a matching
   artifact digest, and a reviewer who is not the author.
 - Revoke or teardown stops the next read.
+- `workstream.propose` requires the caller's current project memory-write ACL on
+  the HTTP, Cursor MCP, and SQL paths. A missing `project_id` is rejected before
+  the receipt is stored. The matching SQL change is
+  `20261219080000_m20_workstream_propose_acl.sql`. It is not applied until the
+  slice PR merges and trusted main CI passes.
 - Replay of the same idempotency key returns one receipt only to the owner or
   the receipt principal. A sibling replay is denied, and a revoked receipt is
   not returned.

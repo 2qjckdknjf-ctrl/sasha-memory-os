@@ -7000,6 +7000,17 @@ export function createApp(options?: {
     }
     const workspaceId = String(body.workspace_id ?? seedWorkspace);
     const projectId = String(body.project_id ?? '');
+    if (!projectId) return c.json({ error: 'project_id required' }, 400);
+    if (
+      !authorize(authz, {
+        resourceType: 'memory',
+        action: 'write',
+        projectId,
+        sensitivity: 'internal',
+      })
+    ) {
+      return c.json({ error: 'forbidden' }, 403);
+    }
     const metrics =
       body.metrics && typeof body.metrics === 'object' && !Array.isArray(body.metrics)
         ? (body.metrics as Record<string, number>)
