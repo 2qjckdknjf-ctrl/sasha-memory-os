@@ -19,7 +19,13 @@ Mode A remains exactly seven tools. Shared ChatGPT↔Cursor E2E remains PASS
 ## Residual ops blockers (do not invent new pack slices)
 
 1. Real provider OAuth credentials/consent for M15 live connector E2E
-2. Non-terminal outbox publisher policy (5 pending events)
+2. Outbox residual. Five non-terminal events still have no downstream publisher
+   policy. A 2026-12-19 read-only count also found 26 unpublished terminal
+   events (`capture.text.queued` 13, `ingest.succeeded` 13), all `attempts=0`
+   and linked to terminal jobs. The frozen 2026-10-15 recovery receipt still
+   records a zero terminal backlog. Reconciliation was not run here because
+   `api_reconcile_terminal_outbox` requires `MEMORY_OS_API_SECRET`. Arbitrary
+   events are not acknowledged.
 3. Rotate stale GitHub `SUPABASE_ACCESS_TOKEN` for Auth hardening workflow
 4. Apple live device E2E (companion signing / PhotoKit / EventKit)
 5. Vector-in-public advisor relocation (deferred, planned separately)

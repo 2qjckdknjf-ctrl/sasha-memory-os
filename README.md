@@ -45,7 +45,7 @@ Machine-readable snapshot: [docs/engineering/CURRENT_STATE.json](docs/engineerin
 - M10–M13 foundations merged (Drive/Gmail/Calendar policies, ROMA project-health, bounded agentic retrieval / consolidation / ranking)
 - Apple: companion-required personal-source contracts complete; live device E2E still blocked
 - Entity graph: durable projection + server-only search/inspector + evidence-bounded live traversal implementation
-- Known blockers: real provider OAuth credentials/consent, Apple live device E2E, five non-terminal outbox events without a downstream publisher policy, stale GitHub Supabase Management token, vector-in-public advisor debt; Fly deferred. Terminal capture/ingest outbox backlog is zero.
+- Known blockers: real provider OAuth credentials/consent, Apple live device E2E, five non-terminal outbox events without a downstream publisher policy, 26 unpublished terminal capture/ingest events awaiting the authorized reconcile path, stale GitHub Supabase Management token, vector-in-public advisor debt; Fly deferred. The 2026-10-15 recovery receipt recorded a zero terminal backlog; a 2026-12-19 read-only count found 31 unpublished rows, all `attempts=0`. Those rows were not acknowledged from this environment because reconcile requires `MEMORY_OS_API_SECRET`.
 
 ## Репозиторий
 

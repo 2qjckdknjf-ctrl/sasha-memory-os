@@ -435,12 +435,12 @@
     {
       "id": "m15-live-e2e-credentials",
       "severity": "M15",
-      "summary": "Runtime recovery passed and the terminal capture/ingest outbox backlog is zero; live connector E2E remains blocked by missing real provider OAuth credentials/consent."
+      "summary": "Runtime recovery passed on the 2026-10-15 receipt. A 2026-12-19 read-only count found 26 unpublished terminal capture/ingest events; they were not reconciled without MEMORY_OS_API_SECRET. Live connector E2E remains blocked by missing real provider OAuth credentials/consent."
     },
     {
       "id": "nonterminal-outbox-consumer",
       "severity": "M20",
-      "summary": "Five connector capture / ROMA notification outbox events are pending because no downstream publisher policy is configured; terminal capture/ingest reconciliation remains at zero and arbitrary events are not falsely acknowledged."
+      "summary": "Five connector capture / ROMA notification outbox events remain pending because no downstream publisher policy is configured. A 2026-12-19 read-only count also found 26 unpublished terminal capture/ingest events. Arbitrary events are not falsely acknowledged, and reconcile was not run without MEMORY_OS_API_SECRET."
     },
     {
       "id": "supabase-management-token-rotation",
