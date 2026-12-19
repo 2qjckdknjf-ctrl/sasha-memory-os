@@ -17,8 +17,8 @@ milestone and does not replace the frozen retrieval gates.
 - `workstream.propose` requires the caller's current project memory-write ACL on
   the HTTP, Cursor MCP, and SQL paths. A missing `project_id` is rejected before
   the receipt is stored. The matching SQL change is
-  `20261219080000_m20_workstream_propose_acl.sql`. It is not applied until the
-  slice PR merges and trusted main CI passes.
+  `20261219080000_m20_workstream_propose_acl.sql`. It was applied after PR #155
+  merged and trusted main CI passed.
 - Replay of the same idempotency key returns one receipt only to the owner or
   the receipt principal. A sibling replay is denied, and a revoked receipt is
   not returned.
@@ -59,3 +59,16 @@ check and the revoked-receipt refusal. ChatGPT Mode A stays exactly seven
 tools. `memory-mcp` remains version 20 and `worker-ticks` remains version 7.
 A live RPC exercise and Memory OS writeback were not run from this environment
 because `MEMORY_OS_API_SECRET` is unset.
+
+`20261219080000_m20_workstream_propose_acl.sql` was applied to the same
+project only after PR #155 merged as `7a79a92` and trusted main CI run
+`50460746357` passed:
+`m20_live_retrieval=pass warmup_ms=1187 samples=12 failed=0 p95_ms=1528 threshold_ms=2000`.
+Live migration record: `20261219074126` / `m20_workstream_propose_acl`.
+Live checks: `app.api_propose_workstream_receipt` now requires current project
+memory-write ACL, still requires the owner-or-principal check, and still
+refuses a revoked receipt on replay. `workstream_receipts` RLS stays enabled
+and forced. `anon` and `authenticated` cannot execute the propose RPCs;
+`service_role` can. ChatGPT Mode A stays exactly seven tools. `memory-mcp`
+remains version 20 and `worker-ticks` remains version 7. A live RPC exercise
+and Memory OS writeback remain blocked because `MEMORY_OS_API_SECRET` is unset.
