@@ -382,6 +382,63 @@ describe('verified learning registry', () => {
     ).toThrow(/exact source sha/);
   });
 
+  it('hides a promoted lesson when source, tests, or reviewer eligibility later fails', () => {
+    const registry = new LearningRegistry();
+    const promoted = promoteLesson(registry, lessonInput({ idempotencyKey: 'eligibility' }));
+    const stored = registry.revisions.get(promoted.id);
+    if (!stored) throw new Error('missing promoted lesson');
+
+    stored.sourceStatus = 'retracted';
+    expect(
+      registry.resolve({
+        workspaceId,
+        projectId,
+        kind: 'lesson',
+        key: 'retry-failed-assertion',
+        principalSubjectId: consumer,
+      }),
+    ).toBeNull();
+
+    stored.sourceStatus = 'verified';
+    stored.testsPassed = false;
+    expect(
+      registry.resolve({
+        workspaceId,
+        projectId,
+        kind: 'lesson',
+        key: 'retry-failed-assertion',
+        principalSubjectId: consumer,
+      }),
+    ).toBeNull();
+
+    stored.testsPassed = true;
+    stored.reviewerSubjectId = stored.authorSubjectId;
+    expect(
+      registry.resolve({
+        workspaceId,
+        projectId,
+        kind: 'lesson',
+        key: 'retry-failed-assertion',
+        principalSubjectId: consumer,
+      }),
+    ).toBeNull();
+  });
+
+  it('does not export a candidate lesson and keeps a consolidation candidate separate', () => {
+    const registry = new LearningRegistry();
+    const proposed = registry.propose(lessonInput({ idempotencyKey: 'candidate-export' }));
+    expect(proposed.status).toBe('candidate');
+    expect(
+      registry.resolve({
+        workspaceId,
+        projectId,
+        kind: 'lesson',
+        key: 'retry-failed-assertion',
+        principalSubjectId: consumer,
+      }),
+    ).toBeNull();
+  });
+
   it('rejects lesson approval and promotion when the artifact digest does not match', () => {
     const registry = new LearningRegistry();
     const proposed = registry.propose(lessonInput({ idempotencyKey: 'artifact-pin' }));

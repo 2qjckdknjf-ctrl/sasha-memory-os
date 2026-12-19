@@ -261,6 +261,23 @@ function assertLessonSourcePin(revision: {
   }
 }
 
+export function learningRevisionEligibleForExport(revision: LearningRevision): boolean {
+  if (revision.sourceStatus !== 'verified') return false;
+  if (!revision.sanitized) return false;
+  if (learningContentHasExecutableInstruction(revision.content)) return false;
+  if (!revision.reviewerSubjectId || revision.reviewerSubjectId === revision.authorSubjectId) {
+    return false;
+  }
+  if (revision.kind !== 'lesson') return true;
+  if (!revision.testsPassed) return false;
+  if (!revision.testedSha || !revision.sourceSha || revision.sourceSha !== revision.testedSha) {
+    return false;
+  }
+  if (!revision.artifactDigest || !DIGEST_PATTERN.test(revision.artifactDigest)) return false;
+  if (!revision.failureEvidence?.trim() || !revision.passAfterEvidence?.trim()) return false;
+  return true;
+}
+
 function assertLessonArtifactPin(
   revision: LearningRevision,
   expectedArtifactDigest: string | null | undefined,
@@ -499,7 +516,7 @@ export class LearningRegistry {
     const selected = matches[0] ?? null;
     if (!selected) return null;
     assertDigestMatches(selected);
-    if (learningContentHasExecutableInstruction(selected.content)) {
+    if (!learningRevisionEligibleForExport(selected)) {
       return null;
     }
     void input.requestedLabel;

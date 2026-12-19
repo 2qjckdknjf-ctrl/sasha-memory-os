@@ -820,6 +820,30 @@ describe('M20 learning source sha pin', () => {
   });
 });
 
+describe('M20 learning resolve eligibility guard', () => {
+  const sql = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../supabase/migrations/20261219070000_m20_learning_resolve_eligibility.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+  it('hides an ineligible promoted learning revision on resolve', () => {
+    expect(sql).toContain('app.api_resolve_learning_revision');
+    expect(sql).toContain("app.has_acl(p_workspace_id, 'memory', 'read', p_project_id, 'internal')");
+    expect(sql).toContain("v_row.source_status <> 'verified'");
+    expect(sql).toContain('v_row.tests_passed IS NOT TRUE');
+    expect(sql).toContain('v_row.source_sha <> v_row.tested_sha');
+    expect(sql).toContain('RETURN NULL');
+    expect(sql).toContain('TO service_role');
+    expect(sql).toContain('FROM PUBLIC, anon, authenticated');
+    expect(sql).not.toContain('memory-mcp');
+  });
+});
+
 describe('M20 isolated workstream receipt migration guards', () => {
   const sql = readFileSync(
     fileURLToPath(

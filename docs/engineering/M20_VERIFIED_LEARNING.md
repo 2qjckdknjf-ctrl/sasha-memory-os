@@ -30,7 +30,14 @@ milestone and does not replace the frozen retrieval gates.
   It was applied after PR #147 merged and trusted main CI passed.
 - Replay of the same idempotency key or promotion returns one logical artifact.
 - `learning.resolve` returns only the promoted revision allowed for that principal.
-  Labels `latest` and `trusted` do not raise rights.
+  Labels `latest` and `trusted` do not raise rights. Resolve also requires the
+  consumer's current project memory-read ACL and rechecks export eligibility:
+  verified source, independent reviewer, and for a lesson the passed tests,
+  matching source SHA, and artifact digest. An ineligible promoted row is hidden.
+  The matching SQL change is `20261219070000_m20_learning_resolve_eligibility.sql`.
+  It is not applied until the slice PR is merged and trusted main CI passes.
+- A consolidation proposal stays a memory-conflict candidate. Approving that
+  proposal does not promote a learning revision.
 - Revoke stops the next consumer resolve. Rollback does not restore a revoked grant.
 - One canonical master prompt is allowed per workspace.
 - ChatGPT Mode A stays exactly seven tools. Learning tools are Cursor/owner ops.

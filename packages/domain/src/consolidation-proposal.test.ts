@@ -73,6 +73,85 @@ describe('MemoryStore consolidation proposal review', () => {
     expect(store.memories.get(first.memoryId)?.status).not.toBe('superseded');
   });
 
+  it('does not promote a learning lesson when a consolidation proposal is approved', () => {
+    const store = createSeededStore();
+    const workspaceId = '11111111-1111-4111-8111-111111111111';
+    const projectId = '44444444-4444-4444-8444-444444444402';
+    const ownerId = '33333333-3333-4333-8333-333333333301';
+    const authorId = '33333333-3333-4333-8333-333333333303';
+    const consumerId = '33333333-3333-4333-8333-333333333302';
+    const detectorId = '33333333-3333-4333-8333-333333333304';
+    const content = 'Retry the exact failed assertion after the fix.';
+    const lesson = store.learning.propose({
+      workspaceId,
+      projectId,
+      kind: 'lesson',
+      key: 'consolidation-cannot-promote',
+      content,
+      testedSha: 'a'.repeat(40),
+      sourceSha: 'a'.repeat(40),
+      artifactDigest: 'b'.repeat(64),
+      failureEvidence: 'test failed on the recorded sha',
+      passAfterEvidence: 'same test passed on the recorded sha',
+      testsPassed: true,
+      sourceStatus: 'verified',
+      authorSubjectId: authorId,
+      scope: 'memory-os/api',
+      allowedPrincipalIds: [consumerId],
+      idempotencyKey: 'consol-learning-1',
+      sanitized: true,
+    });
+    const first = store.captureText({
+      workspaceId,
+      projectId,
+      title: 'Learning stays separate',
+      text: 'Always charge USD.',
+      actorSubjectId: ownerId,
+      idempotencyKey: 'consol-learning/a',
+    });
+    const second = store.captureText({
+      workspaceId,
+      projectId,
+      title: 'learning stays separate',
+      text: 'Charge EUR for EU customers.',
+      actorSubjectId: ownerId,
+      idempotencyKey: 'consol-learning/b',
+    });
+    const conflict = store.upsertMemoryConflict({
+      workspaceId,
+      projectId,
+      conflictKey: `${first.memoryId}::${second.memoryId}::near-duplicate-merge`,
+      title: 'Learning stays separate',
+      reason: 'near-duplicate-merge',
+      memoryIds: [first.memoryId, second.memoryId],
+      evidence: [
+        { memoryId: first.memoryId, title: 'Learning stays separate' },
+        { memoryId: second.memoryId, title: 'learning stays separate' },
+      ],
+      detectorVersion: 'm20-s03-proposal-v1',
+      actorSubjectId: detectorId,
+    });
+    expect(conflict.status).toBe('candidate');
+    store.decideMemoryConflict({
+      conflictId: conflict.id,
+      decision: 'approve',
+      reason: 'independent owner approval',
+      actorSubjectId: ownerId,
+      keeperId: second.memoryId,
+      duplicateId: first.memoryId,
+    });
+    expect(store.learning.revisions.get(lesson.id)?.status).toBe('candidate');
+    expect(
+      store.learning.resolve({
+        workspaceId,
+        projectId,
+        kind: 'lesson',
+        key: 'consolidation-cannot-promote',
+        principalSubjectId: consumerId,
+      }),
+    ).toBeNull();
+  });
+
   it('keeps dismissed and resolved review state when the same conflict is detected again', () => {
     const store = createSeededStore();
     const workspaceId = '11111111-1111-4111-8111-111111111111';
