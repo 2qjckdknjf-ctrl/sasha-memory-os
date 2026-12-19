@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { learningContentDigest } from '@memory-os/domain';
+import { createApp } from './app.js';
+
+const workspaceId = '11111111-1111-4111-8111-111111111111';
+const projectId = '44444444-4444-4444-8444-444444444402';
+const owner = '33333333-3333-4333-8333-333333333301';
+const cursor = '33333333-3333-4333-8333-333333333303';
+const chatgpt = '33333333-3333-4333-8333-333333333302';
+const sha = 'a'.repeat(40);
+const content = 'Keep the failed assertion and the passing rerun.';
+
+describe('verified learning API', () => {
+  it('lets an independent owner promote a lesson and hides it after revoke', async () => {
+    const app = createApp({});
+    const proposed = await app.request('/v1/learning/revisions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': cursor },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: cursor,
+        kind: 'lesson',
+        key: 'api-lesson',
+        content,
+        content_digest: learningContentDigest(content),
+        tested_sha: sha,
+        artifact_digest: 'b'.repeat(64),
+        failure_evidence: 'original failure',
+        pass_after_evidence: 'pass after the fix',
+        tests_passed: true,
+        source_status: 'verified',
+        scope: 'memory-os/api',
+        allowed_principal_ids: [chatgpt],
+        labels: ['latest', 'trusted'],
+        idempotency_key: 'api-lesson-1',
+        sanitized: true,
+      }),
+    });
+    expect(proposed.status).toBe(200);
+    const proposedBody = (await proposed.json()) as { revision: { id: string; contentDigest: string } };
+
+    const selfReview = await app.request(
+      `/v1/learning/revisions/${proposedBody.revision.id}/review`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-subject-id': cursor },
+        body: JSON.stringify({
+          workspace_id: workspaceId,
+          project_id: projectId,
+          actor_subject_id: cursor,
+          decision: 'approve',
+          expected_digest: proposedBody.revision.contentDigest,
+        }),
+      },
+    );
+    expect(selfReview.status).toBe(403);
+
+    const reviewed = await app.request(
+      `/v1/learning/revisions/${proposedBody.revision.id}/review`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-subject-id': owner },
+        body: JSON.stringify({
+          workspace_id: workspaceId,
+          project_id: projectId,
+          actor_subject_id: owner,
+          decision: 'approve',
+          expected_digest: proposedBody.revision.contentDigest,
+        }),
+      },
+    );
+    expect(reviewed.status).toBe(200);
+
+    const promoted = await app.request(
+      `/v1/learning/revisions/${proposedBody.revision.id}/promote`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-subject-id': owner },
+        body: JSON.stringify({
+          workspace_id: workspaceId,
+          project_id: projectId,
+          actor_subject_id: owner,
+          expected_digest: proposedBody.revision.contentDigest,
+          expected_sha: sha,
+        }),
+      },
+    );
+    expect(promoted.status).toBe(200);
+
+    const resolved = await app.request('/v1/learning/resolve', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': chatgpt },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: chatgpt,
+        kind: 'lesson',
+        key: 'api-lesson',
+        label: 'trusted',
+      }),
+    });
+    expect(resolved.status).toBe(200);
+    const resolvedBody = (await resolved.json()) as { revision: { id: string } | null };
+    expect(resolvedBody.revision?.id).toBe(proposedBody.revision.id);
+
+    const revoked = await app.request(
+      `/v1/learning/revisions/${proposedBody.revision.id}/revoke`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-subject-id': owner },
+        body: JSON.stringify({
+          workspace_id: workspaceId,
+          project_id: projectId,
+          actor_subject_id: owner,
+        }),
+      },
+    );
+    expect(revoked.status).toBe(200);
+
+    const afterRevoke = await app.request('/v1/learning/resolve', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': chatgpt },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: chatgpt,
+        kind: 'lesson',
+        key: 'api-lesson',
+      }),
+    });
+    const afterBody = (await afterRevoke.json()) as { revision: unknown };
+    expect(afterBody.revision).toBeNull();
+  });
+});

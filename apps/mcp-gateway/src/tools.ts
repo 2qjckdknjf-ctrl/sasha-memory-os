@@ -1292,6 +1292,138 @@ export const mcpTools: McpTool[] = [
       ],
     },
   },
+  {
+    name: 'learning.propose',
+    description:
+      'Propose a sanitized skill, canonical master prompt, or verified-lesson revision (owner)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        kind: { type: 'string', enum: ['skill', 'master_prompt', 'lesson'] },
+        key: { type: 'string' },
+        content: { type: 'string' },
+        content_digest: { type: 'string' },
+        tested_sha: { type: 'string' },
+        artifact_digest: { type: 'string' },
+        failure_evidence: { type: 'string' },
+        pass_after_evidence: { type: 'string' },
+        tests_passed: { type: 'boolean' },
+        source_status: { type: 'string' },
+        scope: { type: 'string' },
+        allowed_principal_ids: { type: 'array', items: { type: 'string' } },
+        expires_at: { type: 'string' },
+        rollback_parent_id: { type: 'string' },
+        labels: { type: 'array', items: { type: 'string' } },
+        idempotency_key: { type: 'string' },
+        sanitized: { type: 'boolean' },
+      },
+      required: [
+        'workspace_id',
+        'project_id',
+        'actor_subject_id',
+        'kind',
+        'content',
+        'scope',
+        'idempotency_key',
+        'sanitized',
+      ],
+    },
+  },
+  {
+    name: 'learning.review',
+    description: 'Independently approve or reject a learning revision (owner)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        revision_id: { type: 'string' },
+        decision: { type: 'string', enum: ['approve', 'reject'] },
+        expected_digest: { type: 'string' },
+      },
+      required: [
+        'workspace_id',
+        'project_id',
+        'actor_subject_id',
+        'revision_id',
+        'decision',
+        'expected_digest',
+      ],
+    },
+  },
+  {
+    name: 'learning.promote',
+    description:
+      'Promote an independently approved learning revision; replay returns the same artifact',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        revision_id: { type: 'string' },
+        expected_digest: { type: 'string' },
+        expected_sha: { type: 'string' },
+      },
+      required: [
+        'workspace_id',
+        'project_id',
+        'actor_subject_id',
+        'revision_id',
+        'expected_digest',
+      ],
+    },
+  },
+  {
+    name: 'learning.resolve',
+    description:
+      'Return the principal-allowed promoted learning revision; latest/trusted labels do not raise rights',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        kind: { type: 'string', enum: ['skill', 'master_prompt', 'lesson'] },
+        key: { type: 'string' },
+        label: { type: 'string' },
+      },
+      required: ['workspace_id', 'project_id', 'actor_subject_id', 'kind', 'key'],
+    },
+  },
+  {
+    name: 'learning.revoke',
+    description: 'Revoke a learning revision so consumers stop resolving it (owner)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        revision_id: { type: 'string' },
+      },
+      required: ['workspace_id', 'project_id', 'actor_subject_id', 'revision_id'],
+    },
+  },
+  {
+    name: 'learning.rollback',
+    description:
+      'Roll back to the parent revision without restoring a revoked grant (owner)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        revision_id: { type: 'string' },
+      },
+      required: ['workspace_id', 'project_id', 'actor_subject_id', 'revision_id'],
+    },
+  },
 ];
 
 export function createMcpHandlers(options?: {
@@ -2960,6 +3092,14 @@ export function createMcpHandlers(options?: {
             sensitivity: input.sensitivity,
           });
         }
+        case 'learning.propose':
+        case 'learning.review':
+        case 'learning.promote':
+        case 'learning.resolve':
+        case 'learning.revoke':
+        case 'learning.rollback': {
+          return callLearningTool(name, args, store, gateway);
+        }
         default: {
           const _exhaustive: never = name as never;
           throw new Error(`Unknown tool: ${_exhaustive}`);
@@ -2988,4 +3128,193 @@ export function createMcpHandlers(options?: {
       }
     },
   };
+}
+
+async function callLearningTool(
+  name:
+    | 'learning.propose'
+    | 'learning.review'
+    | 'learning.promote'
+    | 'learning.resolve'
+    | 'learning.revoke'
+    | 'learning.rollback',
+  args: Record<string, unknown>,
+  store: MemoryStore,
+  gateway: SupabaseMemoryGateway | null,
+) {
+  const subjectId = String(args.actor_subject_id);
+  const workspaceId = String(args.workspace_id ?? DEFAULT_WORKSPACE_ID);
+  const projectId = String(args.project_id ?? '');
+  const authz = localAuthzForSubject(subjectId, workspaceId);
+  if (name !== 'learning.resolve' && name !== 'learning.propose' && !authz.isOwner) {
+    throw new Error('forbidden');
+  }
+  if (!projectId) throw new Error('project_id required');
+
+  switch (name) {
+    case 'learning.propose': {
+      if (gateway) {
+        return gateway.proposeLearningRevision({
+          subjectId,
+          workspaceId,
+          projectId,
+          kind: String(args.kind ?? ''),
+          key: String(args.key ?? ''),
+          content: String(args.content ?? ''),
+          contentDigest: typeof args.content_digest === 'string' ? args.content_digest : null,
+          testedSha: typeof args.tested_sha === 'string' ? args.tested_sha : null,
+          artifactDigest: typeof args.artifact_digest === 'string' ? args.artifact_digest : null,
+          failureEvidence:
+            typeof args.failure_evidence === 'string' ? args.failure_evidence : null,
+          passAfterEvidence:
+            typeof args.pass_after_evidence === 'string' ? args.pass_after_evidence : null,
+          testsPassed: args.tests_passed === true,
+          sourceStatus: typeof args.source_status === 'string' ? args.source_status : 'candidate',
+          scope: String(args.scope ?? ''),
+          allowedPrincipalIds: Array.isArray(args.allowed_principal_ids)
+            ? args.allowed_principal_ids.map(String)
+            : [],
+          expiresAt: typeof args.expires_at === 'string' ? args.expires_at : null,
+          rollbackParentId:
+            typeof args.rollback_parent_id === 'string' ? args.rollback_parent_id : null,
+          labels: Array.isArray(args.labels) ? args.labels.map(String) : [],
+          idempotencyKey: String(args.idempotency_key ?? ''),
+          sanitized: args.sanitized === true,
+        });
+      }
+      return store.learning.propose({
+        workspaceId,
+        projectId,
+        kind: String(args.kind ?? '') as 'skill' | 'master_prompt' | 'lesson',
+        key: String(args.key ?? ''),
+        content: String(args.content ?? ''),
+        contentDigest: typeof args.content_digest === 'string' ? args.content_digest : undefined,
+        testedSha: typeof args.tested_sha === 'string' ? args.tested_sha : null,
+        artifactDigest: typeof args.artifact_digest === 'string' ? args.artifact_digest : null,
+        failureEvidence: typeof args.failure_evidence === 'string' ? args.failure_evidence : null,
+        passAfterEvidence:
+          typeof args.pass_after_evidence === 'string' ? args.pass_after_evidence : null,
+        testsPassed: args.tests_passed === true,
+        sourceStatus:
+          typeof args.source_status === 'string'
+            ? (args.source_status as 'verified' | 'candidate' | 'disputed' | 'retracted')
+            : 'candidate',
+        authorSubjectId: subjectId,
+        scope: String(args.scope ?? ''),
+        allowedPrincipalIds: Array.isArray(args.allowed_principal_ids)
+          ? args.allowed_principal_ids.map(String)
+          : [],
+        expiresAt: typeof args.expires_at === 'string' ? args.expires_at : null,
+        rollbackParentId:
+          typeof args.rollback_parent_id === 'string' ? args.rollback_parent_id : null,
+        labels: Array.isArray(args.labels) ? args.labels.map(String) : [],
+        idempotencyKey: String(args.idempotency_key ?? ''),
+        sanitized: args.sanitized === true,
+      });
+    }
+    case 'learning.review': {
+      const revisionId = String(args.revision_id ?? '');
+      const decision = args.decision === 'reject' ? 'reject' : 'approve';
+      const expectedDigest = String(args.expected_digest ?? '');
+      if (gateway) {
+        return gateway.reviewLearningRevision({
+          subjectId,
+          workspaceId,
+          projectId,
+          revisionId,
+          decision,
+          expectedDigest,
+        });
+      }
+      return store.learning.review({
+        revisionId,
+        workspaceId,
+        projectId,
+        reviewerSubjectId: subjectId,
+        decision,
+        expectedDigest,
+      });
+    }
+    case 'learning.promote': {
+      const revisionId = String(args.revision_id ?? '');
+      const expectedDigest = String(args.expected_digest ?? '');
+      const expectedSha = typeof args.expected_sha === 'string' ? args.expected_sha : null;
+      if (gateway) {
+        return gateway.promoteLearningRevision({
+          subjectId,
+          workspaceId,
+          projectId,
+          revisionId,
+          expectedDigest,
+          expectedSha,
+        });
+      }
+      return store.learning.promote({
+        revisionId,
+        workspaceId,
+        projectId,
+        actorSubjectId: subjectId,
+        expectedDigest,
+        expectedSha,
+      });
+    }
+    case 'learning.resolve': {
+      if (gateway) {
+        return gateway.resolveLearningRevision({
+          subjectId,
+          workspaceId,
+          projectId,
+          kind: String(args.kind ?? ''),
+          key: String(args.key ?? ''),
+          requestedLabel: typeof args.label === 'string' ? args.label : null,
+        });
+      }
+      return store.learning.resolve({
+        workspaceId,
+        projectId,
+        kind: String(args.kind ?? '') as 'skill' | 'master_prompt' | 'lesson',
+        key: String(args.key ?? ''),
+        principalSubjectId: subjectId,
+        requestedLabel: typeof args.label === 'string' ? args.label : null,
+      });
+    }
+    case 'learning.revoke': {
+      const revisionId = String(args.revision_id ?? '');
+      if (gateway) {
+        return gateway.revokeLearningRevision({
+          subjectId,
+          workspaceId,
+          projectId,
+          revisionId,
+        });
+      }
+      return store.learning.revoke({
+        revisionId,
+        workspaceId,
+        projectId,
+        actorSubjectId: subjectId,
+      });
+    }
+    case 'learning.rollback': {
+      const revisionId = String(args.revision_id ?? '');
+      if (gateway) {
+        return gateway.rollbackLearningRevision({
+          subjectId,
+          workspaceId,
+          projectId,
+          revisionId,
+        });
+      }
+      return store.learning.rollback({
+        revisionId,
+        workspaceId,
+        projectId,
+        actorSubjectId: subjectId,
+      });
+    }
+    default: {
+      const _exhaustive: never = name;
+      throw new Error(`Unknown tool: ${_exhaustive}`);
+    }
+  }
 }

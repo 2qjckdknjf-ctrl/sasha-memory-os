@@ -2586,6 +2586,152 @@ export class SupabaseMemoryGateway {
     };
   }
 
+  async proposeLearningRevision(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    kind: string;
+    key: string;
+    content: string;
+    contentDigest?: string | null;
+    testedSha?: string | null;
+    artifactDigest?: string | null;
+    failureEvidence?: string | null;
+    passAfterEvidence?: string | null;
+    testsPassed?: boolean;
+    sourceStatus?: string;
+    scope: string;
+    allowedPrincipalIds: string[];
+    expiresAt?: string | null;
+    rollbackParentId?: string | null;
+    labels?: string[];
+    idempotencyKey: string;
+    sanitized: boolean;
+  }) {
+    const { data, error } = await this.client.rpc('api_propose_learning_revision', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_kind: input.kind,
+      p_key: input.key,
+      p_content: input.content,
+      p_content_digest: input.contentDigest ?? null,
+      p_tested_sha: input.testedSha ?? null,
+      p_artifact_digest: input.artifactDigest ?? null,
+      p_failure_evidence: input.failureEvidence ?? null,
+      p_pass_after_evidence: input.passAfterEvidence ?? null,
+      p_tests_passed: input.testsPassed ?? false,
+      p_source_status: input.sourceStatus ?? 'candidate',
+      p_scope: input.scope,
+      p_allowed_principal_ids: input.allowedPrincipalIds,
+      p_expires_at: input.expiresAt ?? null,
+      p_rollback_parent_id: input.rollbackParentId ?? null,
+      p_labels: input.labels ?? [],
+      p_idempotency_key: input.idempotencyKey,
+      p_sanitized: input.sanitized,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async reviewLearningRevision(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    revisionId: string;
+    decision: 'approve' | 'reject';
+    expectedDigest: string;
+  }) {
+    const { data, error } = await this.client.rpc('api_review_learning_revision', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_revision_id: input.revisionId,
+      p_decision: input.decision,
+      p_expected_digest: input.expectedDigest,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async promoteLearningRevision(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    revisionId: string;
+    expectedDigest: string;
+    expectedSha?: string | null;
+  }) {
+    const { data, error } = await this.client.rpc('api_promote_learning_revision', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_revision_id: input.revisionId,
+      p_expected_digest: input.expectedDigest,
+      p_expected_sha: input.expectedSha ?? null,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async resolveLearningRevision(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    kind: string;
+    key: string;
+    requestedLabel?: string | null;
+  }) {
+    const { data, error } = await this.client.rpc('api_resolve_learning_revision', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_kind: input.kind,
+      p_key: input.key,
+      p_requested_label: input.requestedLabel ?? null,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async revokeLearningRevision(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    revisionId: string;
+  }) {
+    const { data, error } = await this.client.rpc('api_revoke_learning_revision', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_revision_id: input.revisionId,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async rollbackLearningRevision(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    revisionId: string;
+  }) {
+    const { data, error } = await this.client.rpc('api_rollback_learning_revision', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_revision_id: input.revisionId,
+    });
+    if (error) throw error;
+    return data;
+  }
+
   async vaultKmsDelete(vaultRef: string) {
     const { data, error } = await this.client.rpc('api_vault_kms_delete', {
       p_secret: this.apiSecret,

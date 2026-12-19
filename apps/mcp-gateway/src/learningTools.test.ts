@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { createSeededStore, learningContentDigest } from '@memory-os/domain';
+import { createMcpHandlers } from './tools.js';
+import { CHATGPT_PILOT_TOOLS } from './profile.js';
+
+const workspaceId = '11111111-1111-4111-8111-111111111111';
+const projectId = '44444444-4444-4444-8444-444444444402';
+const owner = '33333333-3333-4333-8333-333333333301';
+const cursor = '33333333-3333-4333-8333-333333333303';
+const chatgpt = '33333333-3333-4333-8333-333333333302';
+
+describe('learning MCP tools', () => {
+  it('keeps learning tools off the ChatGPT seven-tool profile', async () => {
+    const chatgptMcp = createMcpHandlers({ profile: 'chatgpt', store: createSeededStore() });
+    expect(chatgptMcp.tools.map((tool) => tool.name).sort()).toEqual(
+      [...CHATGPT_PILOT_TOOLS].sort(),
+    );
+    await expect(
+      chatgptMcp.call('learning.resolve', {
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: chatgpt,
+        kind: 'lesson',
+        key: 'missing',
+      }),
+    ).rejects.toThrow(/not available/);
+  });
+
+  it('resolves a promoted lesson only for the allowed principal', async () => {
+    const store = createSeededStore();
+    const mcp = createMcpHandlers({ profile: 'full', store });
+    const content = 'Use the independently reviewed regression case.';
+    const proposed = (await mcp.call('learning.propose', {
+      workspace_id: workspaceId,
+      project_id: projectId,
+      actor_subject_id: cursor,
+      kind: 'lesson',
+      key: 'mcp-lesson',
+      content,
+      content_digest: learningContentDigest(content),
+      tested_sha: 'c'.repeat(40),
+      artifact_digest: 'd'.repeat(64),
+      failure_evidence: 'failed before the fix',
+      pass_after_evidence: 'passed after the fix',
+      tests_passed: true,
+      source_status: 'verified',
+      scope: 'memory-os/mcp',
+      allowed_principal_ids: [chatgpt],
+      labels: ['latest'],
+      idempotency_key: 'mcp-lesson-1',
+      sanitized: true,
+    })) as { id: string; contentDigest: string };
+
+    await mcp.call('learning.review', {
+      workspace_id: workspaceId,
+      project_id: projectId,
+      actor_subject_id: owner,
+      revision_id: proposed.id,
+      decision: 'approve',
+      expected_digest: proposed.contentDigest,
+    });
+    await mcp.call('learning.promote', {
+      workspace_id: workspaceId,
+      project_id: projectId,
+      actor_subject_id: owner,
+      revision_id: proposed.id,
+      expected_digest: proposed.contentDigest,
+      expected_sha: 'c'.repeat(40),
+    });
+
+    const allowed = (await mcp.call('learning.resolve', {
+      workspace_id: workspaceId,
+      project_id: projectId,
+      actor_subject_id: chatgpt,
+      kind: 'lesson',
+      key: 'mcp-lesson',
+      label: 'trusted',
+    })) as { id: string } | null;
+    expect(allowed?.id).toBe(proposed.id);
+
+    const denied = await mcp.call('learning.resolve', {
+      workspace_id: workspaceId,
+      project_id: projectId,
+      actor_subject_id: cursor,
+      kind: 'lesson',
+      key: 'mcp-lesson',
+      label: 'latest',
+    });
+    expect(denied).toBeNull();
+  });
+});

@@ -20,8 +20,8 @@
     "projectName": "sasha-memory-os",
     "projectRef": "vpxblcxsvlylqyldiuwr",
     "region": "eu-central-1",
-    "latestMigration": "20261128120000_m20_consolidation_proposal_review_fix.sql",
-    "migrationCount": 80
+    "latestMigration": "20261219020000_m20_verified_learning_registry.sql",
+    "migrationCount": 81
   },
   "officialPacks": {
     "m14Slo": "m14-s01-v1",
