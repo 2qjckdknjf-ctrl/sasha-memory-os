@@ -11,8 +11,8 @@ milestone and does not replace the frozen retrieval gates.
   digest, original failure, and pass-after evidence. The source SHA must equal
   the tested SHA. That check is separate from the content digest and the
   artifact digest. The matching SQL change is
-  `20261219060000_m20_learning_source_sha_pin.sql` and is not applied until
-  that slice is merged and trusted main CI passes.
+  `20261219060000_m20_learning_source_sha_pin.sql`. It was applied after
+  PR #150 merged and trusted main CI passed.
 - Promotion requires an independent reviewer. The author cannot approve the revision.
 - Review, promote, revoke, and rollback require the workspace owner. Outside local
   mode the HTTP learning routes also require the API secret.
@@ -26,8 +26,8 @@ milestone and does not replace the frozen retrieval gates.
   stale grants, and digest or SHA mismatch do not export.
 - Lesson approval and promotion also require `expected_artifact_digest` to equal the
   stored artifact digest. That pin is separate from the content digest. The matching
-  SQL change is `20261219050000_m20_learning_artifact_digest_pin.sql` and is not
-  applied until that slice is merged and trusted main CI passes.
+  SQL change is `20261219050000_m20_learning_artifact_digest_pin.sql`.
+  It was applied after PR #147 merged and trusted main CI passed.
 - Replay of the same idempotency key or promotion returns one logical artifact.
 - `learning.resolve` returns only the promoted revision allowed for that principal.
   Labels `latest` and `trusted` do not raise rights.
@@ -50,6 +50,26 @@ Live migration record: `20261219063156` / `m20_learning_executable_guard`.
 Live checks: prose mentioning `curl` is allowed, a `curl https://` command is
 rejected, the insert/update trigger is present, `learning_revisions` RLS stays
 forced, and `anon` plus `authenticated` cannot execute the promote RPC.
+
+`20261219050000_m20_learning_artifact_digest_pin.sql` was applied to the same
+project only after PR #147 merged as `5f6b4fc` and trusted main CI run
+`50455363449` passed:
+`m20_live_retrieval=pass warmup_ms=800 samples=12 failed=0 p95_ms=896 threshold_ms=2000`.
+Live migration record: `20261219064113` / `m20_learning_artifact_digest_pin`.
+Live checks: the previous 7-argument review and promote signatures are gone,
+the 8-argument signatures require the artifact digest pin, the executable-content
+guard remains on promote, `learning_revisions` RLS stays forced, and `anon` plus
+`authenticated` cannot execute the new review or promote RPCs.
+
+`20261219060000_m20_learning_source_sha_pin.sql` was applied to the same
+project only after PR #150 merged as `24e6274` and trusted main CI run
+`50456641110` passed:
+`m20_live_retrieval=pass warmup_ms=1612 samples=12 failed=0 p95_ms=1822 threshold_ms=2000`.
+Live migration record: `20261219065551` / `m20_learning_source_sha_pin`.
+Live checks: `source_sha` is present, the previous propose signatures are gone,
+propose, review, and promote reject a source SHA mismatch, the artifact digest
+pin and executable-content guard remain, `learning_revisions` RLS stays forced,
+and `anon` plus `authenticated` cannot execute the new propose RPC.
 
 The earlier main CI run `50428307912` on `ad3967b` remains failed:
 `samples=12 failed=0 p95_ms=2296 threshold_ms=2000`. That receipt was not
