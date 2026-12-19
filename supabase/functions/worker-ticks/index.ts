@@ -10,6 +10,8 @@ const WORKSPACE =
 const PROACTIVE_CONSOLIDATION_PROJECT_ERROR =
   "project_id is required for proactive consolidation; never default to AISTROYKA";
 const PROACTIVE_CONSOLIDATION_RULES_VERSION = "m13-s04-v1";
+const CONSOLIDATION_PROPOSAL_DETECTOR_SUBJECT =
+  "33333333-3333-4333-8333-333333333304";
 const CONFLICTING_MEMORY_STATUSES = new Set([
   "disputed",
   "superseded",
@@ -52,7 +54,8 @@ type DetectedConflict = {
     | "disputed-current-fact"
     | "superseded-current-fact"
     | "retracted-current-fact"
-    | "corrected-current-fact";
+    | "corrected-current-fact"
+    | "near-duplicate-merge";
   memoryIds: [string, string];
   evidence: [
     { memoryId: string; title: string },
@@ -420,6 +423,63 @@ function buildProactiveReason(runId: string, pairReason: string): string {
   return `consolidation.proactive ${PROACTIVE_CONSOLIDATION_RULES_VERSION} run ${runId}: ${pairReason}`;
 }
 
+function mergeProposalConflicts(candidates: MemoryRow[], pairs: Pair[]): DetectedConflict[] {
+  const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+  const proposals: DetectedConflict[] = [];
+  for (const pair of pairs) {
+    const keeper = byId.get(pair.keeperId);
+    const duplicate = byId.get(pair.duplicateId);
+    if (!keeper || !duplicate) continue;
+    const memoryIds = [keeper.id, duplicate.id].sort((left, right) =>
+      left.localeCompare(right)
+    ) as [string, string];
+    proposals.push({
+      key: `${memoryIds[0]}::${memoryIds[1]}::near-duplicate-merge`,
+      title: keeper.title || duplicate.title || "untitled",
+      projectId: keeper.projectId ?? duplicate.projectId ?? null,
+      reason: "near-duplicate-merge",
+      memoryIds,
+      evidence: [
+        { memoryId: keeper.id, title: keeper.title || "untitled" },
+        { memoryId: duplicate.id, title: duplicate.title || "untitled" },
+      ],
+    });
+  }
+  return proposals;
+}
+
+async function persistConsolidationProposals(
+  client: SupabaseClient,
+  secret: string,
+  subjectId: string,
+  workspaceId: string,
+  proposals: DetectedConflict[],
+): Promise<string[]> {
+  const persistedConflictIds: string[] = [];
+  for (const conflict of proposals) {
+    const projectId = conflict.projectId?.trim();
+    if (!projectId) continue;
+    const persisted = await client.rpc("api_upsert_memory_conflict", {
+      p_secret: secret,
+      p_subject_id: subjectId,
+      p_workspace_id: workspaceId,
+      p_project_id: projectId,
+      p_conflict_key: conflict.key,
+      p_title: conflict.title,
+      p_reason: conflict.reason,
+      p_left_memory_id: conflict.memoryIds[0],
+      p_right_memory_id: conflict.memoryIds[1],
+      p_evidence_refs: conflict.evidence,
+      p_detector_version: PROACTIVE_CONSOLIDATION_RULES_VERSION,
+      p_detected_by_subject: CONSOLIDATION_PROPOSAL_DETECTOR_SUBJECT,
+    });
+    if (persisted.error) throw persisted.error;
+    const conflictId = (persisted.data as { id?: string })?.id ?? null;
+    if (conflictId) persistedConflictIds.push(conflictId);
+  }
+  return persistedConflictIds;
+}
+
 function planProactiveConsolidation(
   candidates: MemoryRow[],
   options?: {
@@ -510,6 +570,7 @@ async function runConsolidation(
   secret: string,
   subjectId: string,
   workspaceId: string,
+  apply: boolean,
 ) {
   const enq = await client.rpc("api_enqueue_consolidation", {
     p_secret: secret,
@@ -531,18 +592,29 @@ async function runConsolidation(
   const planned = planPairs(rows);
   const applied: Pair[] = [];
   const failed: Array<{ pair: Pair; error: string }> = [];
-  for (const pair of planned) {
-    const result = await client.rpc("api_supersede_memory", {
-      p_secret: secret,
-      p_subject_id: subjectId,
-      p_duplicate_id: pair.duplicateId,
-      p_keeper_id: pair.keeperId,
-      p_reason: `edge-consolidation: ${pair.reason}`,
-    });
-    if (result.error) {
-      failed.push({ pair, error: result.error.message });
-    } else {
-      applied.push(pair);
+  const persistedConflictIds = apply
+    ? []
+    : await persistConsolidationProposals(
+      client,
+      secret,
+      subjectId,
+      workspaceId,
+      mergeProposalConflicts(rows, planned),
+    );
+  if (apply) {
+    for (const pair of planned) {
+      const result = await client.rpc("api_supersede_memory", {
+        p_secret: secret,
+        p_subject_id: subjectId,
+        p_duplicate_id: pair.duplicateId,
+        p_keeper_id: pair.keeperId,
+        p_reason: `edge-consolidation: ${pair.reason}`,
+      });
+      if (result.error) {
+        failed.push({ pair, error: result.error.message });
+      } else {
+        applied.push(pair);
+      }
     }
   }
 
@@ -562,6 +634,8 @@ async function runConsolidation(
     planned: planned.length,
     applied: applied.length,
     failed,
+    proposalOnly: !apply,
+    persistedConflictIds,
     enqueue: enq.data,
     complete: done.data,
   };
@@ -665,8 +739,10 @@ Deno.serve(async (req: Request) => {
     max_merges?: number;
     max_conflicts?: number;
     proactive?: boolean;
+    apply?: boolean;
     reason?: string;
   };
+  const apply = body.apply === true;
   const subjectId = body.actor_subject_id ?? OWNER;
   const workspaceId = body.workspace_id ?? WORKSPACE;
 
@@ -702,8 +778,14 @@ Deno.serve(async (req: Request) => {
           maxMerges: body.max_merges,
           maxConflicts: body.max_conflicts,
         });
+        const proposalConflicts = apply
+          ? plan.detectedConflicts
+          : [
+            ...plan.detectedConflicts,
+            ...mergeProposalConflicts(rows, plan.mergeCandidates),
+          ];
         const persistedConflictIds: string[] = [];
-        for (const conflict of plan.detectedConflicts) {
+        for (const conflict of proposalConflicts) {
           const persisted = await client.rpc("api_upsert_memory_conflict", {
             p_secret: secret,
             p_subject_id: subjectId,
@@ -716,6 +798,7 @@ Deno.serve(async (req: Request) => {
             p_right_memory_id: conflict.memoryIds[1],
             p_evidence_refs: conflict.evidence,
             p_detector_version: PROACTIVE_CONSOLIDATION_RULES_VERSION,
+            p_detected_by_subject: CONSOLIDATION_PROPOSAL_DETECTOR_SUBJECT,
           });
           if (persisted.error) throw persisted.error;
           const conflictId = (persisted.data as { id?: string })?.id ?? null;
@@ -739,6 +822,7 @@ Deno.serve(async (req: Request) => {
                 reason: conflict.reason,
                 memoryIds: conflict.memoryIds,
                 evidence: conflict.evidence,
+                proposalOnly: !apply,
               },
             });
             if (conflictAudit.error) throw conflictAudit.error;
@@ -746,18 +830,20 @@ Deno.serve(async (req: Request) => {
         }
         const applied: Pair[] = [];
         const failed: Array<{ pair: Pair; error: string }> = [];
-        for (const pair of plan.mergeCandidates) {
-          const result = await client.rpc("api_supersede_memory", {
-            p_secret: secret,
-            p_subject_id: subjectId,
-            p_duplicate_id: pair.duplicateId,
-            p_keeper_id: pair.keeperId,
-            p_reason: buildProactiveReason(runId, pair.reason),
-          });
-          if (result.error) {
-            failed.push({ pair, error: result.error.message });
-          } else {
-            applied.push(pair);
+        if (apply) {
+          for (const pair of plan.mergeCandidates) {
+            const result = await client.rpc("api_supersede_memory", {
+              p_secret: secret,
+              p_subject_id: subjectId,
+              p_duplicate_id: pair.duplicateId,
+              p_keeper_id: pair.keeperId,
+              p_reason: buildProactiveReason(runId, pair.reason),
+            });
+            if (result.error) {
+              failed.push({ pair, error: result.error.message });
+            } else {
+              applied.push(pair);
+            }
           }
         }
         const status = failed.length > 0 && applied.length === 0 ? "failed" : "succeeded";
@@ -773,7 +859,9 @@ Deno.serve(async (req: Request) => {
           p_secret: secret,
           p_subject_id: subjectId,
           p_workspace_id: workspaceId,
-          p_action: "consolidation.proactive.completed",
+          p_action: apply
+            ? "consolidation.proactive.completed"
+            : "consolidation.proactive.planned",
           p_object_type: "consolidation_run",
           p_object_id: runId,
           p_reason: "project-scoped proactive consolidation",
@@ -797,6 +885,8 @@ Deno.serve(async (req: Request) => {
             failedPairs: failed,
             stopReason: plan.stopReason,
             exhausted: plan.exhausted,
+            apply,
+            proposalOnly: !apply,
             verifiedWrites: 0,
           },
         });
@@ -817,6 +907,7 @@ Deno.serve(async (req: Request) => {
           persistedConflictIds,
           applied,
           failed,
+          proposalOnly: !apply,
           stopReason: plan.stopReason,
           exhausted: plan.exhausted,
           verifiedWrites: 0,
@@ -826,7 +917,7 @@ Deno.serve(async (req: Request) => {
         });
       }
       return json(
-        await runConsolidation(client, secret, subjectId, workspaceId),
+        await runConsolidation(client, secret, subjectId, workspaceId, apply),
       );
     }
     if (path === "/v1/connections/sync") {

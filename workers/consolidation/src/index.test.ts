@@ -63,7 +63,20 @@ describe('consolidateLocalStore', () => {
       idempotencyKey: 'consol/b',
     });
 
-    const report = await consolidateLocalStore(store, { actorSubjectId: owner });
+    const planned = await consolidateLocalStore(store, { actorSubjectId: owner });
+    expect(planned.applied).toHaveLength(0);
+    expect(store.memories.get(first.memoryId)?.status).toBe('candidate');
+    expect(store.memories.get(second.memoryId)?.status).toBe('candidate');
+    expect(
+      [...store.memoryConflicts.values()].some(
+        (conflict) => conflict.reason === 'near-duplicate-merge',
+      ),
+    ).toBe(true);
+
+    const report = await consolidateLocalStore(store, {
+      actorSubjectId: owner,
+      apply: true,
+    });
     expect(report.applied).toHaveLength(1);
     const dupId = report.applied[0]!.duplicateId;
     const keeperId = report.applied[0]!.keeperId;

@@ -59,6 +59,7 @@ export async function consolidateLocalStore(
   },
 ): Promise<ConsolidationReport> {
   const actorSubjectId = options?.actorSubjectId ?? OWNER_ID;
+  const apply = options?.apply === true;
   const candidates = [...store.memories.values()]
     .filter((m) => m.status === 'candidate')
     .map((m) => ({
@@ -68,13 +69,15 @@ export async function consolidateLocalStore(
       status: m.status,
       recordedAt: m.recordedAt,
       projectId: m.projectId,
+      workspaceId: m.workspaceId,
     }));
   const planned = await planCandidateConsolidations(candidates, {
     similarityThreshold: options?.similarityThreshold,
   });
   const applied: ConsolidationPair[] = [];
   const failed: ConsolidationReport['failed'] = [];
-  if (options?.apply === false) {
+  if (!apply) {
+    persistLocalMergeProposals(store, candidates, planned);
     return { scanned: candidates.length, planned: planned.length, applied, failed };
   }
   for (const pair of planned) {
@@ -101,6 +104,44 @@ export async function consolidateLocalStore(
   };
 }
 
+function persistLocalMergeProposals(
+  store: MemoryStore,
+  candidates: Array<{
+    id: string;
+    title: string;
+    content: string;
+    status: string;
+    recordedAt?: string;
+    projectId?: string | null;
+    workspaceId: string;
+  }>,
+  planned: ConsolidationPair[],
+): void {
+  const proposals = collectConsolidationProposals({
+    candidates,
+    mergeCandidates: planned,
+    detectedConflicts: [],
+    proposalOnly: true,
+  });
+  const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+  for (const proposal of proposals) {
+    const projectId = proposal.projectId?.trim();
+    const workspaceId = byId.get(proposal.memoryIds[0])?.workspaceId;
+    if (!projectId || !workspaceId) continue;
+    store.upsertMemoryConflict({
+      workspaceId,
+      projectId,
+      conflictKey: proposal.key,
+      title: proposal.title,
+      reason: proposal.reason,
+      memoryIds: proposal.memoryIds,
+      evidence: proposal.evidence,
+      detectorVersion: PROACTIVE_CONSOLIDATION_RULES_VERSION,
+      actorSubjectId: CONSOLIDATION_PROPOSAL_DETECTOR_SUBJECT,
+    });
+  }
+}
+
 /** Remote consolidation over candidate memories. */
 export async function planConsolidation(options?: {
   workspaceId?: string;
@@ -119,22 +160,44 @@ export async function planConsolidation(options?: {
     status: 'candidate',
     limit: options?.limit ?? 100,
   });
-  const planned = await planCandidateConsolidations(
-    rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      content: row.content,
-      status: row.status,
-      recordedAt: row.recordedAt,
-      embedding: Array.isArray(row.embedding) ? row.embedding : null,
-      projectId: row.projectId,
-    })),
-    { similarityThreshold: options?.similarityThreshold },
-  );
+  const candidateRows = rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    content: row.content,
+    status: row.status,
+    recordedAt: row.recordedAt,
+    embedding: Array.isArray(row.embedding) ? row.embedding : null,
+    projectId: row.projectId,
+  }));
+  const planned = await planCandidateConsolidations(candidateRows, {
+    similarityThreshold: options?.similarityThreshold,
+  });
 
   const applied: ConsolidationPair[] = [];
   const failed: ConsolidationReport['failed'] = [];
-  if (options?.apply === false) {
+  if (options?.apply !== true) {
+    const proposals = collectConsolidationProposals({
+      candidates: candidateRows,
+      mergeCandidates: planned,
+      detectedConflicts: [],
+      proposalOnly: true,
+    });
+    for (const proposal of proposals) {
+      const projectId = proposal.projectId?.trim();
+      if (!projectId) continue;
+      await gateway.upsertMemoryConflict({
+        subjectId,
+        workspaceId,
+        projectId,
+        conflictKey: proposal.key,
+        title: proposal.title,
+        reason: proposal.reason,
+        memoryIds: proposal.memoryIds,
+        evidence: proposal.evidence,
+        detectorVersion: PROACTIVE_CONSOLIDATION_RULES_VERSION,
+        detectedBySubject: CONSOLIDATION_PROPOSAL_DETECTOR_SUBJECT,
+      });
+    }
     return { scanned: rows.length, planned: planned.length, applied, failed };
   }
 
@@ -690,7 +753,9 @@ export function parseProactiveConsolidationEnv(
 }
 
 export async function runConsolidationOnce(): Promise<ConsolidationTickReport> {
-  return runConsolidationTick();
+  return runConsolidationTick({
+    apply: process.env.MEMORY_OS_CONSOLIDATION_APPLY === '1',
+  });
 }
 
 export function parseWorkerIntervalMs(
@@ -711,16 +776,17 @@ export async function startConsolidationLoop(
   const intervalMs = parseWorkerIntervalMs(env);
   const proactive = parseProactiveConsolidationEnv(env);
   const tick = async () => {
+    // Proposal-only by default; set MEMORY_OS_CONSOLIDATION_APPLY=1 to auto-apply.
+    const apply = env.MEMORY_OS_CONSOLIDATION_APPLY === '1';
     const report = proactive
       ? await runProactiveConsolidationTick({
           projectId: proactive.projectId,
           subjectId: proactive.subjectId,
           workspaceId: WORKSPACE_ID,
           enqueue: true,
-          // Proposal-only by default; set MEMORY_OS_CONSOLIDATION_APPLY=1 to auto-apply.
-          apply: env.MEMORY_OS_CONSOLIDATION_APPLY === '1',
+          apply,
         })
-      : await runConsolidationTick();
+      : await runConsolidationTick({ apply });
     console.log(JSON.stringify({ ok: true, ...report }));
   };
   await tick();

@@ -30,7 +30,7 @@ jobs:
             -H "x-client-id: demo-owner" \
             -H "apikey: ${ANON}" \
             -H "x-memory-os-api-secret: ${{ secrets.MEMORY_OS_API_SECRET }}" \
-            -d "{\"workspace_id\":\"$WORKSPACE\",\"actor_subject_id\":\"$SUBJECT\",\"enqueue\":true,\"apply\":true}"
+            -d "{\"workspace_id\":\"$WORKSPACE\",\"actor_subject_id\":\"$SUBJECT\",\"enqueue\":true,\"apply\":false}"
 
       - name: Enqueue connector sync
         env:
