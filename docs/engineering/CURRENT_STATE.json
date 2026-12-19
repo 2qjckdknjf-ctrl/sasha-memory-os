@@ -450,6 +450,7 @@
   ],
   "readmeMustContain": [
     "M20_SECURITY_GOVERNANCE",
+    "M20.4 LIVE PASS",
     "M17.4",
     "M18.1",
     "M18.2",
@@ -461,7 +462,8 @@
   ],
   "readmeMustNotClaimAsCurrentTip": [
     "**M7 started:**",
-    "M17.4-entity-migration-backfill"
+    "M17.4-entity-migration-backfill",
+    "M20.4 is in acceptance"
   ],
   "m20ConsolidationProposalReview": {
     "packVersion": "m20-s03-proposal-v1",

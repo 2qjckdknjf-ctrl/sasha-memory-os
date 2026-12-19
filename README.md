@@ -24,7 +24,7 @@
 
 **Dedicated Supabase live** — project `sasha-memory-os` (`vpxblcxsvlylqyldiuwr`, `eu-central-1`). Details: [docs/engineering/SUPABASE.md](docs/engineering/SUPABASE.md).
 
-Machine-readable snapshot: [docs/engineering/CURRENT_STATE.json](docs/engineering/CURRENT_STATE.json) (`m14.1-v1` schema, reconciled 2026-10-15).
+Machine-readable snapshot: [docs/engineering/CURRENT_STATE.json](docs/engineering/CURRENT_STATE.json) (`m14.1-v1` schema, generated 2026-11-28, reconciled against main `47c8361`). Later receipts are recorded in the milestone docs without rewriting frozen 2026-10-15 evidence.
 
 - **Live operational milestone:** `M20_PRIVACY_COMPLIANCE_LIVE_PASS`; next is `M20_PRODUCTION_GA_COMPLETE` (residual ops blockers only)
 - **Contract packs completed through:** M20.4 (`m20-s04-v1`, privacy/compliance live)
@@ -143,7 +143,7 @@ Canonical order (do not skip): see [M14_1_BASELINE.md](docs/engineering/M14_1_BA
 26. ~~M18.3 ROMA integration~~ (`m18-s03-v1`) — shared context consumption, audited/deduplicated QA + release-risk outcomes, release evidence and candidate-only production read-after-write PASS; Memory OS receipt `ea0746e7-6557-4c66-b017-005e3c06f157`
 27. ~~M18.4 ChatGPT automatic writeback policy~~ (`m18-s04-v1`) — production Edge v12 create/dedupe/conflict/read-after-write PASS; cross-client M18 exit gate PASS; Memory OS receipt `b664431d-7e33-49f3-bd3b-27dbb24150f0`
 28. ~~M19 Control Center governance completion~~ (`m19-s01-v1`) — production migration, privilege checks, reversible routing probe and trusted-main Chrome E2E PASS; superseding Memory OS receipt `4376487c-d83f-42d1-bc1d-2d900baf2a30`
-29. **M20 security, reliability/DR, performance, privacy, release engineering and final GA evidence** — M20.1–M20.3 landed and live-checked; M20.4 is in acceptance; final closure remains open
+29. **M20 security, reliability/DR, performance, privacy, release engineering and final GA evidence** — M20.1–M20.4 LIVE PASS; next is `M20_PRODUCTION_GA_COMPLETE` with residual ops blockers only
 
 ## AI разборы 2026-10-13
 

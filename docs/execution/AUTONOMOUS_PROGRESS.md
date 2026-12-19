@@ -1,5 +1,13 @@
 # Autonomous progress — M20 consolidation proposal (PR #132)
 
+**Superseded on 2026-12-19.** This note is the 2026-11-28 working record.
+PR #132 later merged as `f140a97215c6fcb097ace747dbaa6c7d31aa2f94`. The
+forward-fix migration was applied live, and `docs/engineering/CURRENT_STATE.json`
+records `m20ConsolidationProposalReview.status` as
+`MERGED_AND_APPLIED_LIVE_DECIDE_NOT_RUN`. Live decide E2E and Memory OS
+writeback remain blocked without `MEMORY_OS_API_SECRET`. Do not treat the
+2026-11-28 "not done" list below as the current tip.
+
 Date: 2026-11-28  
 Branch: `feat/m20-consolidation-proposal-only`  
 Worktree: `/Users/alex/MAMORYOS/worktrees/m20-consolidation-proposal`  
