@@ -3259,6 +3259,17 @@ async function callLearningTool(
   ) {
     throw new Error('forbidden');
   }
+  if (
+    name === 'learning.propose' &&
+    !authorize(authz, {
+      resourceType: 'memory',
+      action: 'write',
+      projectId,
+      sensitivity: 'internal',
+    })
+  ) {
+    throw new Error('forbidden');
+  }
 
   switch (name) {
     case 'learning.propose': {
