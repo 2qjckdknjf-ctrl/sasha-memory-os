@@ -412,6 +412,54 @@ describe('M18.2 project context pack', () => {
     }
   });
 
+  it('keeps planning and negated records from becoming the current milestone', () => {
+    const pack = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'planning-0512',
+            title:
+              'SASHA MEMORY OS — PLANNING RECONCILIATION 2026-12-05 — M20 / MEM-1203-01',
+            content:
+              'Тип: подтверждённое решение о планировании. Это не milestone, не свидетельство реализации и не разрешение на выпуск.\nNext canonical slice: WRONG_PLANNING_NEXT',
+            recordedAt: '2026-12-10T10:00:00.000Z',
+          }),
+          decision({
+            id: 'negated-milestone',
+            title: 'M20.4 is not a milestone',
+            content: 'This note is not runtime milestone evidence.',
+            recordedAt: '2026-12-09T10:00:00.000Z',
+          }),
+          decision({
+            id: 'future-live-pass',
+            title: 'M20.5 LIVE PASS',
+            content: 'Next canonical slice: FUTURE_NEXT',
+            recordedAt: '2026-12-20T10:00:00.000Z',
+          }),
+          decision({
+            id: 'accepted-runtime',
+            title: 'M20.4 privacy compliance LIVE PASS',
+            content: 'Next canonical slice: RIGHT_RUNTIME_NEXT',
+            recordedAt: '2026-11-26T10:00:00.000Z',
+          }),
+        ],
+      },
+      {
+        projectId,
+        now: new Date('2026-12-10T12:00:00.000Z'),
+      },
+    );
+
+    expect(pack.currentMilestone?.id).toBe('accepted-runtime');
+    expect(pack.nextWork[0]?.text).toBe('RIGHT_RUNTIME_NEXT');
+    expect(pack.sourceFreshness.newestRecordedAt).toBe(
+      '2026-11-26T10:00:00.000Z',
+    );
+    expect(pack.sourceFreshness.citations).toEqual(['memory:accepted-runtime']);
+    expect(pack.sourceFreshness.status).toBe('stale');
+  });
+
   it('matches milestone markers only at M-digit token boundaries', () => {
     const pack = buildProjectContextPack(
       {
