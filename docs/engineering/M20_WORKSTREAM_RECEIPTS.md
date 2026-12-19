@@ -1,7 +1,7 @@
 # M20 — isolated workstream receipts
 
-Status: implementation slice. This is not a runtime milestone and does not
-replace the frozen retrieval gates.
+Status: merged on `main` as `51719ef` (PR #138). This is not a runtime
+milestone and does not replace the frozen retrieval gates.
 
 ## Contract
 
@@ -26,16 +26,29 @@ runtime. Without verified issuer access, WAG stays `BLOCKED`.
 
 ## Apply boundary
 
-Do not apply `20261219030000_m20_workstream_receipts.sql` before this slice is
-merged and required CI has passed. The earlier learning migration
-`20261219020000_m20_verified_learning_registry.sql` is also still unapplied:
-main CI for `ad3967b` failed the live retrieval gate with
+`20261219030000_m20_workstream_receipts.sql` was applied to project
+`sasha-memory-os` (`vpxblcxsvlylqyldiuwr`) after PR #138 merged as `51719ef`
+and trusted main CI run `50430999445` passed:
+`m20_live_retrieval=pass warmup_ms=1276 samples=12 failed=0 p95_ms=1247 threshold_ms=2000`.
+Live migration record: `20261219022420` / `m20_workstream_receipts`. The
+learning migration was applied in the same window as
+`20261219022416` / `m20_verified_learning_registry`.
+
+Main CI for `ad3967b`, run `50428307912`, remains failed:
 `samples=12 failed=0 p95_ms=2296 threshold_ms=2000`. That receipt stays failed.
-The 2000 ms threshold is unchanged.
+The later pass does not erase it. The 2000 ms threshold is unchanged.
 
 Main run `50428307912` overlapped `live-control-center-e2e`, and the earlier
 green main run `50425208226` overlapped the same way. The slow sample spent
 about 1.8 s before `api_validate_secret` completed. Postgres execution for that
 RPC stayed in milliseconds, and no control-center RPC completed during the slow
-sample. This slice does not treat that overlap as the cause and does not retry
+sample. This record does not treat that overlap as the cause and does not retry
 the failed gate.
+
+Live checks after apply: `workstream_receipts` has RLS enabled and forced.
+Workstream RPCs execute only as `service_role`. The live
+`app.api_propose_workstream_receipt` definition contains the owner-or-principal
+check and the revoked-receipt refusal. ChatGPT Mode A stays exactly seven
+tools. `memory-mcp` remains version 20 and `worker-ticks` remains version 7.
+A live RPC exercise and Memory OS writeback were not run from this environment
+because `MEMORY_OS_API_SECRET` is unset.
