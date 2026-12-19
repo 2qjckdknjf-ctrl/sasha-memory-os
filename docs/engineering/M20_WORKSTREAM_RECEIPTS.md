@@ -18,8 +18,8 @@ milestone and does not replace the frozen retrieval gates.
 - Revoke or teardown stops the next read. `workstream.revoke` requires the
   caller's current project memory-write ACL, in addition to the owner or
   author check. The matching SQL change is
-  `20261219090000_m20_workstream_receipt_acl.sql`. It is not applied until the
-  slice PR merges and trusted main CI passes.
+  `20261219090000_m20_workstream_receipt_acl.sql`. It was applied after PR #157
+  merged and trusted main CI passed.
 - `workstream.propose` requires the caller's current project memory-write ACL on
   the HTTP, Cursor MCP, and SQL paths. A missing `project_id` is rejected before
   the receipt is stored. The matching SQL change is
@@ -78,3 +78,18 @@ and forced. `anon` and `authenticated` cannot execute the propose RPCs;
 `service_role` can. ChatGPT Mode A stays exactly seven tools. `memory-mcp`
 remains version 20 and `worker-ticks` remains version 7. A live RPC exercise
 and Memory OS writeback remain blocked because `MEMORY_OS_API_SECRET` is unset.
+
+`20261219090000_m20_workstream_receipt_acl.sql` was applied to the same
+project only after PR #157 merged as `a9f4a97` and trusted main CI run
+`50462474643` passed:
+`m20_live_retrieval=pass warmup_ms=1615 samples=12 failed=0 p95_ms=1893 threshold_ms=2000`.
+Live migration record: `20261219080047` / `m20_workstream_receipt_acl`.
+Live checks: get requires current project memory-read ACL and still requires
+the owner-or-principal check. Accept requires current project memory-write ACL
+and still refuses self-approval. Revoke requires current project memory-write
+ACL and still requires the owner or author. `workstream_receipts` RLS stays
+enabled and forced. `anon` and `authenticated` cannot execute the get, accept,
+or revoke RPCs; `service_role` can. ChatGPT Mode A stays exactly seven tools.
+`memory-mcp` remains version 20 and `worker-ticks` remains version 7. A live
+RPC exercise and Memory OS writeback remain blocked because
+`MEMORY_OS_API_SECRET` is unset.
