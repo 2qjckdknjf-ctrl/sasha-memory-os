@@ -60,7 +60,9 @@ describe('verified learning API', () => {
       }),
     });
     expect(proposed.status).toBe(200);
-    const proposedBody = (await proposed.json()) as { revision: { id: string; contentDigest: string } };
+    const proposedBody = (await proposed.json()) as {
+      revision: { id: string; contentDigest: string; artifactDigest: string };
+    };
 
     const selfReview = await app.request(
       `/v1/learning/revisions/${proposedBody.revision.id}/review`,
@@ -89,6 +91,7 @@ describe('verified learning API', () => {
           actor_subject_id: owner,
           decision: 'approve',
           expected_digest: proposedBody.revision.contentDigest,
+          expected_artifact_digest: proposedBody.revision.artifactDigest,
         }),
       },
     );
@@ -105,6 +108,7 @@ describe('verified learning API', () => {
           actor_subject_id: owner,
           expected_digest: proposedBody.revision.contentDigest,
           expected_sha: sha,
+          expected_artifact_digest: proposedBody.revision.artifactDigest,
         }),
       },
     );

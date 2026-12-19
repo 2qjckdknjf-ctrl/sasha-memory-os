@@ -16,10 +16,14 @@ milestone and does not replace the frozen retrieval gates.
 - Content that contains a command-shaped shell or network instruction is rejected
   on propose and promote, and a promoted revision with that content is hidden on
   resolve. Mentions such as the word `curl` without a command form stay allowed.
-  The matching SQL guard is `20261219040000_m20_learning_executable_guard.sql`
-  and is not applied until that slice is merged and trusted main CI passes.
+  The matching SQL guard is `20261219040000_m20_learning_executable_guard.sql`.
+  It was applied after PR #145 merged and trusted main CI passed.
 - Failed tests, candidate/disputed/retracted sources, self-approval, wrong project,
   stale grants, and digest or SHA mismatch do not export.
+- Lesson approval and promotion also require `expected_artifact_digest` to equal the
+  stored artifact digest. That pin is separate from the content digest. The matching
+  SQL change is `20261219050000_m20_learning_artifact_digest_pin.sql` and is not
+  applied until that slice is merged and trusted main CI passes.
 - Replay of the same idempotency key or promotion returns one logical artifact.
 - `learning.resolve` returns only the promoted revision allowed for that principal.
   Labels `latest` and `trusted` do not raise rights.
@@ -33,6 +37,15 @@ milestone and does not replace the frozen retrieval gates.
 `sasha-memory-os` (`vpxblcxsvlylqyldiuwr`) only after PR #138 merged as
 `51719ef` and trusted main CI run `50430999445` passed. Live migration record:
 `20261219022416` / `m20_verified_learning_registry`.
+
+`20261219040000_m20_learning_executable_guard.sql` was applied to the same
+project only after PR #145 merged as `e780c87` and trusted main CI run
+`50454453652` passed:
+`m20_live_retrieval=pass warmup_ms=1516 samples=12 failed=0 p95_ms=1747 threshold_ms=2000`.
+Live migration record: `20261219063156` / `m20_learning_executable_guard`.
+Live checks: prose mentioning `curl` is allowed, a `curl https://` command is
+rejected, the insert/update trigger is present, `learning_revisions` RLS stays
+forced, and `anon` plus `authenticated` cannot execute the promote RPC.
 
 The earlier main CI run `50428307912` on `ad3967b` remains failed:
 `samples=12 failed=0 p95_ms=2296 threshold_ms=2000`. That receipt was not

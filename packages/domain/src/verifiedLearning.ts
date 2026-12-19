@@ -242,6 +242,17 @@ function assertDigestMatches(revision: LearningRevision): void {
   }
 }
 
+function assertLessonArtifactPin(
+  revision: LearningRevision,
+  expectedArtifactDigest: string | null | undefined,
+): void {
+  if (revision.kind !== 'lesson') return;
+  const expected = expectedArtifactDigest?.trim().toLowerCase() ?? '';
+  if (!expected || expected !== revision.artifactDigest) {
+    throw new Error('artifact digest mismatch');
+  }
+}
+
 export class LearningRegistry {
   readonly revisions = new Map<string, LearningRevision>();
   readonly byIdempotency = new Map<string, string>();
@@ -357,6 +368,7 @@ export class LearningRegistry {
     reviewerSubjectId: string;
     decision: 'approve' | 'reject';
     expectedDigest: string;
+    expectedArtifactDigest?: string | null;
   }): LearningRevision {
     const revision = this.requireRevision(input.revisionId, input.workspaceId, input.projectId);
     if (revision.status !== 'candidate') {
@@ -381,6 +393,7 @@ export class LearningRegistry {
     if (revision.sourceStatus !== 'verified') {
       throw new Error('unverified source cannot be approved');
     }
+    assertLessonArtifactPin(revision, input.expectedArtifactDigest);
     revision.status = 'approved';
     revision.reviewerSubjectId = input.reviewerSubjectId;
     return revision;
@@ -393,6 +406,7 @@ export class LearningRegistry {
     actorSubjectId: string;
     expectedDigest: string;
     expectedSha?: string | null;
+    expectedArtifactDigest?: string | null;
     now?: Date;
   }): LearningRevision {
     const revision = this.requireRevision(input.revisionId, input.workspaceId, input.projectId);
@@ -422,6 +436,7 @@ export class LearningRegistry {
       if (!expectedSha || expectedSha !== revision.testedSha) {
         throw new Error('tested sha mismatch');
       }
+      assertLessonArtifactPin(revision, input.expectedArtifactDigest);
     }
     revision.status = 'promoted';
     revision.grantActive = true;

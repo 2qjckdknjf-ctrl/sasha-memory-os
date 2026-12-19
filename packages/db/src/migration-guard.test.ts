@@ -775,6 +775,28 @@ describe('M20 learning executable-instruction guard', () => {
   });
 });
 
+describe('M20 learning artifact digest pin', () => {
+  const sql = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../supabase/migrations/20261219050000_m20_learning_artifact_digest_pin.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+  it('binds lesson review and promotion to the artifact digest', () => {
+    expect(sql).toContain('p_expected_artifact_digest');
+    expect(sql).toContain('artifact digest mismatch');
+    expect(sql).toContain('content digest mismatch');
+    expect(sql).toContain('learning content must not contain executable instructions');
+    expect(sql).toContain('TO service_role');
+    expect(sql).toContain('FROM PUBLIC, anon, authenticated');
+    expect(sql).not.toContain('memory-mcp');
+  });
+});
+
 describe('M20 isolated workstream receipt migration guards', () => {
   const sql = readFileSync(
     fileURLToPath(

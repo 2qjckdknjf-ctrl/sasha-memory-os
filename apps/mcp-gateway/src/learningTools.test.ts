@@ -49,7 +49,7 @@ describe('learning MCP tools', () => {
       labels: ['latest'],
       idempotency_key: 'mcp-lesson-1',
       sanitized: true,
-    })) as { id: string; contentDigest: string };
+    })) as { id: string; contentDigest: string; artifactDigest: string };
 
     await mcp.call('learning.review', {
       workspace_id: workspaceId,
@@ -58,6 +58,7 @@ describe('learning MCP tools', () => {
       revision_id: proposed.id,
       decision: 'approve',
       expected_digest: proposed.contentDigest,
+      expected_artifact_digest: proposed.artifactDigest,
     });
     await mcp.call('learning.promote', {
       workspace_id: workspaceId,
@@ -66,6 +67,7 @@ describe('learning MCP tools', () => {
       revision_id: proposed.id,
       expected_digest: proposed.contentDigest,
       expected_sha: 'c'.repeat(40),
+      expected_artifact_digest: proposed.artifactDigest,
     });
 
     const allowed = (await mcp.call('learning.resolve', {
