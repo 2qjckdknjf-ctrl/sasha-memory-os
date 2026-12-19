@@ -17,7 +17,9 @@ milestone and does not replace the frozen retrieval gates.
 - Replay of the same idempotency key returns one receipt only to the owner or
   the receipt principal. A sibling replay is denied, and a revoked receipt is
   not returned.
-- ChatGPT Mode A stays exactly seven tools.
+- ChatGPT Mode A stays exactly seven tools. Cursor full-profile MCP exposes
+  `workstream.propose`, `workstream.get`, `workstream.accept`, and
+  `workstream.revoke`. These tools are not added to `memory-mcp`.
 
 ## Workload identity
 

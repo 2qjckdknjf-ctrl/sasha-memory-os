@@ -1424,6 +1424,95 @@ export const mcpTools: McpTool[] = [
       required: ['workspace_id', 'project_id', 'actor_subject_id', 'revision_id'],
     },
   },
+  {
+    name: 'workstream.propose',
+    description:
+      'Propose an isolated experimental workstream receipt; snapshot text and secrets are rejected',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        workstream_id: { type: 'string' },
+        task_id: { type: 'string' },
+        agent_principal_id: { type: 'string' },
+        branch: { type: 'string' },
+        run_id: { type: 'string' },
+        source_snapshot_digest: { type: 'string' },
+        artifact_digest: { type: 'string' },
+        verdict: { type: 'string', enum: ['pass', 'fail', 'unknown', 'not_run'] },
+        metrics: { type: 'object' },
+        source_memory_id: { type: 'string' },
+        idempotency_key: { type: 'string' },
+        snapshot_text: { type: 'string' },
+      },
+      required: [
+        'workspace_id',
+        'project_id',
+        'actor_subject_id',
+        'workstream_id',
+        'task_id',
+        'branch',
+        'run_id',
+        'source_snapshot_digest',
+        'artifact_digest',
+        'verdict',
+        'idempotency_key',
+      ],
+    },
+  },
+  {
+    name: 'workstream.get',
+    description:
+      'Read one workstream receipt as the workspace owner or the receipt principal',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        receipt_id: { type: 'string' },
+      },
+      required: ['workspace_id', 'project_id', 'actor_subject_id', 'receipt_id'],
+    },
+  },
+  {
+    name: 'workstream.accept',
+    description:
+      'Independently accept a passing experimental receipt; the author cannot accept it',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        receipt_id: { type: 'string' },
+        expected_artifact_digest: { type: 'string' },
+      },
+      required: [
+        'workspace_id',
+        'project_id',
+        'actor_subject_id',
+        'receipt_id',
+        'expected_artifact_digest',
+      ],
+    },
+  },
+  {
+    name: 'workstream.revoke',
+    description: 'Revoke a workstream receipt so the next read fails',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        workspace_id: { type: 'string' },
+        project_id: { type: 'string' },
+        actor_subject_id: { type: 'string' },
+        receipt_id: { type: 'string' },
+      },
+      required: ['workspace_id', 'project_id', 'actor_subject_id', 'receipt_id'],
+    },
+  },
 ];
 
 export function createMcpHandlers(options?: {
@@ -3100,6 +3189,12 @@ export function createMcpHandlers(options?: {
         case 'learning.rollback': {
           return callLearningTool(name, args, store, gateway);
         }
+        case 'workstream.propose':
+        case 'workstream.get':
+        case 'workstream.accept':
+        case 'workstream.revoke': {
+          return callWorkstreamTool(name, args, store, gateway);
+        }
         default: {
           const _exhaustive: never = name as never;
           throw new Error(`Unknown tool: ${_exhaustive}`);
@@ -3307,6 +3402,140 @@ async function callLearningTool(
       }
       return store.learning.rollback({
         revisionId,
+        workspaceId,
+        projectId,
+        actorSubjectId: subjectId,
+      });
+    }
+    default: {
+      const _exhaustive: never = name;
+      throw new Error(`Unknown tool: ${_exhaustive}`);
+    }
+  }
+}
+
+function boundedWorkstreamMetrics(value: unknown): Record<string, number> {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('workstream metrics must be finite numbers');
+  }
+  const metrics: Record<string, number> = {};
+  for (const [key, metric] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof metric !== 'number' || !Number.isFinite(metric)) {
+      throw new Error('workstream metrics must be finite numbers');
+    }
+    metrics[key] = metric;
+  }
+  return metrics;
+}
+
+async function callWorkstreamTool(
+  name: 'workstream.propose' | 'workstream.get' | 'workstream.accept' | 'workstream.revoke',
+  args: Record<string, unknown>,
+  store: MemoryStore,
+  gateway: SupabaseMemoryGateway | null,
+) {
+  const subjectId = String(args.actor_subject_id);
+  const workspaceId = String(args.workspace_id ?? DEFAULT_WORKSPACE_ID);
+  const projectId = String(args.project_id ?? '');
+  const authz = localAuthzForSubject(subjectId, workspaceId);
+  if (!projectId) throw new Error('project_id required');
+
+  switch (name) {
+    case 'workstream.propose': {
+      const agentPrincipalId =
+        typeof args.agent_principal_id === 'string' && args.agent_principal_id.trim()
+          ? args.agent_principal_id
+          : subjectId;
+      if (!authz.isOwner && subjectId !== agentPrincipalId) {
+        throw new Error('forbidden');
+      }
+      const input = {
+        subjectId,
+        workspaceId,
+        projectId,
+        workstreamId: String(args.workstream_id ?? ''),
+        taskId: String(args.task_id ?? ''),
+        agentPrincipalId,
+        branch: String(args.branch ?? ''),
+        runId: String(args.run_id ?? ''),
+        sourceSnapshotDigest: String(args.source_snapshot_digest ?? ''),
+        artifactDigest: String(args.artifact_digest ?? ''),
+        verdict: String(args.verdict ?? ''),
+        metrics: boundedWorkstreamMetrics(args.metrics),
+        sourceMemoryId: typeof args.source_memory_id === 'string' ? args.source_memory_id : null,
+        idempotencyKey: String(args.idempotency_key ?? ''),
+        snapshotText: typeof args.snapshot_text === 'string' ? args.snapshot_text : null,
+      };
+      if (gateway) return gateway.proposeWorkstreamReceipt(input);
+      return store.workstreams.propose({
+        workspaceId,
+        projectId,
+        workstreamId: input.workstreamId,
+        taskId: input.taskId,
+        agentPrincipalId,
+        branch: input.branch,
+        runId: input.runId,
+        sourceSnapshotDigest: input.sourceSnapshotDigest,
+        artifactDigest: input.artifactDigest,
+        verdict: input.verdict as 'pass' | 'fail' | 'unknown' | 'not_run',
+        metrics: input.metrics,
+        sourceMemoryId: input.sourceMemoryId,
+        authorSubjectId: subjectId,
+        idempotencyKey: input.idempotencyKey,
+        snapshotText: input.snapshotText,
+      });
+    }
+    case 'workstream.get': {
+      const receiptId = String(args.receipt_id ?? '');
+      if (gateway) {
+        return gateway.getWorkstreamReceipt({
+          subjectId,
+          workspaceId,
+          projectId,
+          receiptId,
+        });
+      }
+      return store.workstreams.get({
+        receiptId,
+        workspaceId,
+        projectId,
+        principalSubjectId: subjectId,
+      });
+    }
+    case 'workstream.accept': {
+      if (!authz.isOwner) throw new Error('forbidden');
+      const receiptId = String(args.receipt_id ?? '');
+      const expectedArtifactDigest = String(args.expected_artifact_digest ?? '');
+      if (gateway) {
+        return gateway.acceptWorkstreamReceipt({
+          subjectId,
+          workspaceId,
+          projectId,
+          receiptId,
+          expectedArtifactDigest,
+        });
+      }
+      return store.workstreams.accept({
+        receiptId,
+        workspaceId,
+        projectId,
+        reviewerSubjectId: subjectId,
+        expectedArtifactDigest,
+      });
+    }
+    case 'workstream.revoke': {
+      const receiptId = String(args.receipt_id ?? '');
+      if (gateway) {
+        return gateway.revokeWorkstreamReceipt({
+          subjectId,
+          workspaceId,
+          projectId,
+          receiptId,
+        });
+      }
+      return store.workstreams.revoke({
+        receiptId,
         workspaceId,
         projectId,
         actorSubjectId: subjectId,

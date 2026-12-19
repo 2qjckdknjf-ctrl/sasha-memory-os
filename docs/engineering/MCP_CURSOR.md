@@ -34,7 +34,7 @@ Backend: Supabase when `MEMORY_OS_SUPABASE_*` + `MEMORY_OS_API_SECRET` are set i
 }
 ```
 
-Tools include `memory.search` (hybrid RRF; optional `recorded_after`/`recorded_before`/`pack_context`), `memory.get`, `memory.export`, `memory.embed`, `memory.embed_missing`, `extraction.preview`, `extraction.apply`, `extraction.run`, `capture.*`, `connections.*`, `oauth.*`, `consolidation.run`, `outbox.*`, `jobs.get`, `jobs.dead_letter_stale`.
+Tools include `memory.search` (hybrid RRF; optional `recorded_after`/`recorded_before`/`pack_context`), `memory.get`, `memory.export`, `memory.embed`, `memory.embed_missing`, `extraction.preview`, `extraction.apply`, `extraction.run`, `capture.*`, `connections.*`, `oauth.*`, `consolidation.run`, `outbox.*`, `jobs.get`, `jobs.dead_letter_stale`, `learning.*`, and `workstream.propose` / `workstream.get` / `workstream.accept` / `workstream.revoke`. Those learning and workstream tools stay on the Cursor full profile. ChatGPT Mode A stays exactly seven tools.
 
 Pass `actor_subject_id` / `workspace_id` in tool args (demo UUIDs from README).
 
