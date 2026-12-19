@@ -156,7 +156,7 @@ Delivery: separate implementation branch, baseline and gap matrix, reproducible 
 
 ## Execution results — 2026-11-27 (proposal-only consolidation)
 
-**Status:** implemented on branch `feat/m20-consolidation-proposal-only` (pending independent PR review). Not production-deployed by this note.
+**Status:** merged on `main` as `f140a97` (PR #132). The later note below records live apply. This section keeps the 2026-11-27 branch evidence.
 
 ### Gap matrix (reconciled vs main `47c8361` after P0 #130/#131)
 
@@ -182,6 +182,8 @@ Delivery: separate implementation branch, baseline and gap matrix, reproducible 
 
 ### Explicit NOT_RUN / residual blockers
 
+These items were open on 2026-11-27. The 2026-12-19 receipt records the later migration apply. Live decide E2E stays NOT_RUN without the API secret.
+
 - Live Supabase migration apply + live E2E decide path: requires operator confirm / service credentials in CI secrets path
 - Three-run Model Arena receipts: deferred (Growth/provider); not blocking consolidation gate
 - OAuth, outbox publisher, Apple E2E, vector-in-public, Fly API: unchanged residual ops blockers
@@ -202,6 +204,29 @@ Five Bugbot findings on SHA `9974180` were **not** present on PR HEAD `8db698c`.
 4. Domain store `newerRecordedPair` matches the SQL survivor order.
 5. Web consolidation run sends `proactive` + selected `project_id` and surfaces proposal count.
 
-Forward-fix migration `20261128120000_m20_consolidation_proposal_review_fix.sql` re-applies the RPC bodies for live DBs that already recorded `20261127190000`. **Live apply is BLOCKED** until the owner explicitly permits production SQL.
+Forward-fix migration `20261128120000_m20_consolidation_proposal_review_fix.sql` re-applies the RPC bodies for live DBs that already recorded `20261127190000`. The 2026-11-28 note recorded live apply as blocked until the owner permitted production SQL. That permission and the later apply are recorded in the 2026-12-19 receipt below.
 
-Independent review / merge / release: `REVIEW_PENDING`. No merge to `main`. No production DB apply from this slice.
+Independent review / merge / release at the time of the 2026-11-28 note: `REVIEW_PENDING`. The branch was later merged. The receipt below replaces that pending status.
+
+## Live receipt — 2026-12-19
+
+PR #132 merged as `f140a97215c6fcb097ace747dbaa6c7d31aa2f94`. Trusted main CI
+run `50425208226` passed. Live retrieval on that run:
+`m20_live_retrieval=pass warmup_ms=1470 samples=12 failed=0 p95_ms=1356 threshold_ms=2000`.
+
+After that pass, project `sasha-memory-os` (`vpxblcxsvlylqyldiuwr`) recorded
+`20261127193747` / `m20_consolidation_proposal_review` and
+`20261219013302` / `m20_consolidation_proposal_review_fix`. Repo filenames stay
+`20261127190000_m20_consolidation_proposal_review.sql` and
+`20261128120000_m20_consolidation_proposal_review_fix.sql`.
+
+Live checks on 2026-12-19: `public.api_decide_memory_conflict` exists and
+executes as `service_role`. `anon` and `authenticated` cannot execute it.
+`app.api_upsert_memory_conflict` refreshes only `candidate` rows.
+`app.api_decide_memory_conflict` checks the reviewer. `app.api_list_memories`
+returns `validTo`. Edge `worker-ticks` is version 7 and `memory-mcp` is
+version 20. ChatGPT Mode A stays exactly seven tools.
+
+Live decide E2E and Memory OS writeback were not run from this environment
+because `MEMORY_OS_API_SECRET` is unset. The earlier failed main retrieval
+receipts remain failed. The 2000 ms threshold is unchanged.

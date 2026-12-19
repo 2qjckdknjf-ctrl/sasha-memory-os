@@ -465,7 +465,7 @@
   ],
   "m20ConsolidationProposalReview": {
     "packVersion": "m20-s03-proposal-v1",
-    "status": "CODE_FIXED_PENDING_INDEPENDENT_REVIEW",
+    "status": "MERGED_AND_APPLIED_LIVE_DECIDE_NOT_RUN",
     "sourceDelta": "Cursor execution delta \u2014 2026-11-28 Bugbot review-preservation / survivor-order / validTo",
     "baseMainSha": "47c8361b5b6369934bb4049e241f7afcc51f7630",
     "p0Merged": {
@@ -498,6 +498,19 @@
       "model arena three-run receipts"
     ],
     "liveMigrationProject": "vpxblcxsvlylqyldiuwr",
-    "liveMigrationName": "m20_consolidation_proposal_review"
+    "liveMigrationName": "m20_consolidation_proposal_review",
+    "mergedPullRequest": 132,
+    "mergeSha": "f140a97215c6fcb097ace747dbaa6c7d31aa2f94",
+    "mainCiRun": 50425208226,
+    "mainCiRetrieval": "m20_live_retrieval=pass warmup_ms=1470 samples=12 failed=0 p95_ms=1356 threshold_ms=2000",
+    "liveMigrationRecords": [
+      "20261127193747 m20_consolidation_proposal_review",
+      "20261219013302 m20_consolidation_proposal_review_fix"
+    ],
+    "edgeFunctions": {
+      "memoryMcp": 20,
+      "workerTicks": 7
+    },
+    "writeback": "BLOCKED without MEMORY_OS_API_SECRET"
   }
 }
