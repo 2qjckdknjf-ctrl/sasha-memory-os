@@ -13,6 +13,11 @@ milestone and does not replace the frozen retrieval gates.
 - Review, promote, revoke, and rollback require the workspace owner. Outside local
   mode the HTTP learning routes also require the API secret.
 - Lesson failure and pass-after evidence use the same secret sanitizer as content.
+- Content that contains a command-shaped shell or network instruction is rejected
+  on propose and promote, and a promoted revision with that content is hidden on
+  resolve. Mentions such as the word `curl` without a command form stay allowed.
+  The matching SQL guard is `20261219040000_m20_learning_executable_guard.sql`
+  and is not applied until that slice is merged and trusted main CI passes.
 - Failed tests, candidate/disputed/retracted sources, self-approval, wrong project,
   stale grants, and digest or SHA mismatch do not export.
 - Replay of the same idempotency key or promotion returns one logical artifact.
