@@ -13,6 +13,7 @@ import {
 } from './memory.js';
 import type { MemoryStatus } from './types.js';
 import { LearningRegistry } from './verifiedLearning.js';
+import { WorkstreamReceiptRegistry } from './workstreamReceipts.js';
 
 function newId(): string {
   return globalThis.crypto.randomUUID();
@@ -84,6 +85,7 @@ export class MemoryStore {
   readonly privacyRequests = new Map<string, PrivacyRequest>();
   readonly privacyRequestByIdempotency = new Map<string, string>();
   readonly learning = new LearningRegistry();
+  readonly workstreams = new WorkstreamReceiptRegistry();
 
   ingestEvent(input: Omit<SourceEvent, 'id' | 'recordedAt'> & { id?: string }): SourceEvent {
     const idemKey = `${input.workspaceId}:${input.provider}:${input.idempotencyKey}`;

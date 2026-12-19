@@ -2732,6 +2732,98 @@ export class SupabaseMemoryGateway {
     return data;
   }
 
+  async proposeWorkstreamReceipt(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    workstreamId: string;
+    taskId: string;
+    agentPrincipalId: string;
+    branch: string;
+    runId: string;
+    sourceSnapshotDigest: string;
+    artifactDigest: string;
+    verdict: string;
+    metrics?: Record<string, number>;
+    sourceMemoryId?: string | null;
+    idempotencyKey: string;
+    snapshotText?: string | null;
+  }) {
+    const { data, error } = await this.client.rpc('api_propose_workstream_receipt', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_workstream_id: input.workstreamId,
+      p_task_id: input.taskId,
+      p_agent_principal_id: input.agentPrincipalId,
+      p_branch: input.branch,
+      p_run_id: input.runId,
+      p_source_snapshot_digest: input.sourceSnapshotDigest,
+      p_artifact_digest: input.artifactDigest,
+      p_verdict: input.verdict,
+      p_metrics: input.metrics ?? {},
+      p_source_memory_id: input.sourceMemoryId ?? null,
+      p_idempotency_key: input.idempotencyKey,
+      p_snapshot_text: input.snapshotText ?? null,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async getWorkstreamReceipt(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    receiptId: string;
+  }) {
+    const { data, error } = await this.client.rpc('api_get_workstream_receipt', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_receipt_id: input.receiptId,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async acceptWorkstreamReceipt(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    receiptId: string;
+    expectedArtifactDigest: string;
+  }) {
+    const { data, error } = await this.client.rpc('api_accept_workstream_receipt', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_receipt_id: input.receiptId,
+      p_expected_artifact_digest: input.expectedArtifactDigest,
+    });
+    if (error) throw error;
+    return data;
+  }
+
+  async revokeWorkstreamReceipt(input: {
+    subjectId: string;
+    workspaceId: string;
+    projectId: string;
+    receiptId: string;
+  }) {
+    const { data, error } = await this.client.rpc('api_revoke_workstream_receipt', {
+      p_secret: this.apiSecret,
+      p_subject_id: input.subjectId,
+      p_workspace_id: input.workspaceId,
+      p_project_id: input.projectId,
+      p_receipt_id: input.receiptId,
+    });
+    if (error) throw error;
+    return data;
+  }
+
   async vaultKmsDelete(vaultRef: string) {
     const { data, error } = await this.client.rpc('api_vault_kms_delete', {
       p_secret: this.apiSecret,

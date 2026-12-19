@@ -750,3 +750,32 @@ describe('M20 verified learning registry migration guards', () => {
     expect(sql).toContain('FROM PUBLIC, anon, authenticated');
   });
 });
+
+describe('M20 isolated workstream receipt migration guards', () => {
+  const sql = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../supabase/migrations/20261219030000_m20_workstream_receipts.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+  it('stores scoped experimental receipts behind service-role RPCs', () => {
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.workstream_receipts');
+    expect(sql).toContain('app.api_propose_workstream_receipt');
+    expect(sql).toContain('app.api_get_workstream_receipt');
+    expect(sql).toContain('app.api_accept_workstream_receipt');
+    expect(sql).toContain('app.api_revoke_workstream_receipt');
+    expect(sql).toContain('workstream snapshot text is not accepted');
+    expect(sql).toContain('self-approval is forbidden');
+    expect(sql.split('p_subject_id <> v_row.agent_principal_id').length - 1).toBe(2);
+    expect(sql.split("v_row.status = 'revoked'").length - 1).toBe(2);
+    expect(sql).toContain("s.external_key = 'owner'");
+    expect(sql).toContain('FORCE ROW LEVEL SECURITY');
+    expect(sql).toContain('TO service_role');
+    expect(sql).toContain('FROM PUBLIC, anon, authenticated');
+    expect(sql).not.toContain('UPDATE public.memory_records');
+  });
+});

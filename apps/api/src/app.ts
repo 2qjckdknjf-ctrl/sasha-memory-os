@@ -2127,6 +2127,7 @@ export function createApp(options?: {
   app.use('/v1/export/*', requireHttpApiSecret);
   app.use('/v1/privacy/*', requireHttpApiSecret);
   app.use('/v1/learning/*', requireHttpApiSecret);
+  app.use('/v1/workstreams/*', requireHttpApiSecret);
 
   app.post('/v1/webhooks/:connectorId', async (c) => {
     const connectorId = c.req.param('connectorId');
@@ -6959,6 +6960,159 @@ export function createApp(options?: {
         requestedLabel: typeof body.label === 'string' ? body.label : null,
       });
       return c.json({ revision, backend: 'memory-store' });
+    } catch (err) {
+      return learningError(c, err);
+    }
+  });
+
+  app.post('/v1/workstreams/receipts', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const authz = c.get('authz');
+    const actorSubjectId = String(body.actor_subject_id ?? authz.subjectId);
+    if (authz.subjectId !== actorSubjectId) return c.json({ error: 'forbidden' }, 403);
+    const agentPrincipalId = String(body.agent_principal_id ?? actorSubjectId);
+    if (!authz.isOwner && actorSubjectId !== agentPrincipalId) {
+      return c.json({ error: 'forbidden' }, 403);
+    }
+    const workspaceId = String(body.workspace_id ?? seedWorkspace);
+    const projectId = String(body.project_id ?? '');
+    const metrics =
+      body.metrics && typeof body.metrics === 'object' && !Array.isArray(body.metrics)
+        ? (body.metrics as Record<string, number>)
+        : {};
+    const gw = c.get('gateway');
+    try {
+      if (gw) {
+        const receipt = await gw.proposeWorkstreamReceipt({
+          subjectId: actorSubjectId,
+          workspaceId,
+          projectId,
+          workstreamId: String(body.workstream_id ?? ''),
+          taskId: String(body.task_id ?? ''),
+          agentPrincipalId,
+          branch: String(body.branch ?? ''),
+          runId: String(body.run_id ?? ''),
+          sourceSnapshotDigest: String(body.source_snapshot_digest ?? ''),
+          artifactDigest: String(body.artifact_digest ?? ''),
+          verdict: String(body.verdict ?? ''),
+          metrics,
+          sourceMemoryId: typeof body.source_memory_id === 'string' ? body.source_memory_id : null,
+          idempotencyKey: String(body.idempotency_key ?? ''),
+          snapshotText: typeof body.snapshot_text === 'string' ? body.snapshot_text : null,
+        });
+        return c.json({ receipt, backend: 'supabase' });
+      }
+      const receipt = c.get('store').workstreams.propose({
+        workspaceId,
+        projectId,
+        workstreamId: String(body.workstream_id ?? ''),
+        taskId: String(body.task_id ?? ''),
+        agentPrincipalId,
+        branch: String(body.branch ?? ''),
+        runId: String(body.run_id ?? ''),
+        sourceSnapshotDigest: String(body.source_snapshot_digest ?? ''),
+        artifactDigest: String(body.artifact_digest ?? ''),
+        verdict: String(body.verdict ?? '') as 'pass' | 'fail' | 'unknown' | 'not_run',
+        metrics,
+        sourceMemoryId: typeof body.source_memory_id === 'string' ? body.source_memory_id : null,
+        authorSubjectId: actorSubjectId,
+        idempotencyKey: String(body.idempotency_key ?? ''),
+        snapshotText: typeof body.snapshot_text === 'string' ? body.snapshot_text : null,
+      });
+      return c.json({ receipt, backend: 'memory-store' });
+    } catch (err) {
+      return learningError(c, err);
+    }
+  });
+
+  app.post('/v1/workstreams/receipts/:id/get', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const authz = c.get('authz');
+    const actorSubjectId = String(body.actor_subject_id ?? authz.subjectId);
+    if (authz.subjectId !== actorSubjectId) return c.json({ error: 'forbidden' }, 403);
+    const workspaceId = String(body.workspace_id ?? seedWorkspace);
+    const projectId = String(body.project_id ?? '');
+    const gw = c.get('gateway');
+    try {
+      if (gw) {
+        const receipt = await gw.getWorkstreamReceipt({
+          subjectId: actorSubjectId,
+          workspaceId,
+          projectId,
+          receiptId: c.req.param('id'),
+        });
+        return c.json({ receipt, backend: 'supabase' });
+      }
+      const receipt = c.get('store').workstreams.get({
+        receiptId: c.req.param('id'),
+        workspaceId,
+        projectId,
+        principalSubjectId: actorSubjectId,
+      });
+      return c.json({ receipt, backend: 'memory-store' });
+    } catch (err) {
+      return learningError(c, err);
+    }
+  });
+
+  app.post('/v1/workstreams/receipts/:id/accept', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const authz = c.get('authz');
+    if (!authz.isOwner) return c.json({ error: 'forbidden' }, 403);
+    const actorSubjectId = String(body.actor_subject_id ?? authz.subjectId);
+    if (authz.subjectId !== actorSubjectId) return c.json({ error: 'forbidden' }, 403);
+    const workspaceId = String(body.workspace_id ?? seedWorkspace);
+    const projectId = String(body.project_id ?? '');
+    const gw = c.get('gateway');
+    try {
+      if (gw) {
+        const receipt = await gw.acceptWorkstreamReceipt({
+          subjectId: actorSubjectId,
+          workspaceId,
+          projectId,
+          receiptId: c.req.param('id'),
+          expectedArtifactDigest: String(body.expected_artifact_digest ?? ''),
+        });
+        return c.json({ receipt, backend: 'supabase' });
+      }
+      const receipt = c.get('store').workstreams.accept({
+        receiptId: c.req.param('id'),
+        workspaceId,
+        projectId,
+        reviewerSubjectId: actorSubjectId,
+        expectedArtifactDigest: String(body.expected_artifact_digest ?? ''),
+      });
+      return c.json({ receipt, backend: 'memory-store' });
+    } catch (err) {
+      return learningError(c, err);
+    }
+  });
+
+  app.post('/v1/workstreams/receipts/:id/revoke', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const authz = c.get('authz');
+    const actorSubjectId = String(body.actor_subject_id ?? authz.subjectId);
+    if (authz.subjectId !== actorSubjectId) return c.json({ error: 'forbidden' }, 403);
+    const workspaceId = String(body.workspace_id ?? seedWorkspace);
+    const projectId = String(body.project_id ?? '');
+    const gw = c.get('gateway');
+    try {
+      if (gw) {
+        const receipt = await gw.revokeWorkstreamReceipt({
+          subjectId: actorSubjectId,
+          workspaceId,
+          projectId,
+          receiptId: c.req.param('id'),
+        });
+        return c.json({ receipt, backend: 'supabase' });
+      }
+      const receipt = c.get('store').workstreams.revoke({
+        receiptId: c.req.param('id'),
+        workspaceId,
+        projectId,
+        actorSubjectId,
+      });
+      return c.json({ receipt, backend: 'memory-store' });
     } catch (err) {
       return learningError(c, err);
     }
