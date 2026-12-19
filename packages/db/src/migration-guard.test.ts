@@ -889,6 +889,33 @@ describe('M20 workstream receipt ACL guard', () => {
   });
 });
 
+describe('M20 learning mutation ACL guard', () => {
+  const sql = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../supabase/migrations/20261219100000_m20_learning_mutation_acl.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+  it('requires current project memory-write ACL before review, promote, revoke, or rollback', () => {
+    expect(sql).toContain('app.api_review_learning_revision');
+    expect(sql).toContain('app.api_promote_learning_revision');
+    expect(sql).toContain('app.api_revoke_learning_revision');
+    expect(sql).toContain('app.api_rollback_learning_revision');
+    expect(sql.split("app.has_acl(p_workspace_id, 'memory', 'write', p_project_id, 'internal')").length - 1).toBe(4);
+    expect(sql).toContain('project_id required');
+    expect(sql).toContain('self-approval is forbidden');
+    expect(sql).toContain('source sha mismatch');
+    expect(sql).toContain('learning content must not contain executable instructions');
+    expect(sql).toContain('TO service_role');
+    expect(sql).toContain('FROM PUBLIC, anon, authenticated');
+    expect(sql).not.toContain('memory-mcp');
+  });
+});
+
 describe('M20 isolated workstream receipt migration guards', () => {
   const sql = readFileSync(
     fileURLToPath(

@@ -17,8 +17,12 @@ milestone and does not replace the frozen retrieval gates.
   HTTP and Cursor MCP paths, matching the SQL `has_acl` write check. A missing
   `project_id` is rejected before the revision is stored.
 - Promotion requires an independent reviewer. The author cannot approve the revision.
-- Review, promote, revoke, and rollback require the workspace owner. Outside local
-  mode the HTTP learning routes also require the API secret.
+- Review, promote, revoke, and rollback require the workspace owner and the
+  caller's current project memory-write ACL. A missing `project_id` is rejected
+  before the mutation. The matching SQL change is
+  `20261219100000_m20_learning_mutation_acl.sql`. It is not applied until the
+  slice PR is merged and trusted main CI passes. Outside local mode the HTTP
+  learning routes also require the API secret.
 - Lesson failure and pass-after evidence use the same secret sanitizer as content.
 - Content that contains a command-shaped shell or network instruction is rejected
   on propose and promote, and a promoted revision with that content is hidden on

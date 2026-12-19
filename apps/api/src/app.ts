@@ -7213,12 +7213,23 @@ async function mutateLearning(
   action: 'review' | 'promote' | 'revoke' | 'rollback',
 ): Promise<Response> {
   const body = ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
-  const authz = c.get('authz') as { isOwner: boolean; subjectId: string };
+  const authz = c.get('authz') as AuthzContext;
   if (!authz.isOwner) return c.json({ error: 'forbidden' }, 403);
   const actorSubjectId = String(body.actor_subject_id ?? authz.subjectId);
   if (authz.subjectId !== actorSubjectId) return c.json({ error: 'forbidden' }, 403);
   const workspaceId = String(body.workspace_id ?? seedWorkspace);
   const projectId = String(body.project_id ?? '');
+  if (!projectId) return c.json({ error: 'project_id required' }, 400);
+  if (
+    !authorize(authz, {
+      resourceType: 'memory',
+      action: 'write',
+      projectId,
+      sensitivity: 'internal',
+    })
+  ) {
+    return c.json({ error: 'forbidden' }, 403);
+  }
   const revisionId = c.req.param('id');
   const gw = c.get('gateway') as SupabaseMemoryGateway | null;
   const store = c.get('store') as MemoryStore;
