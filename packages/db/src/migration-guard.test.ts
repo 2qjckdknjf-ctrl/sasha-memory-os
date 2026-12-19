@@ -721,3 +721,32 @@ describe('M17.5 live graph migration guards', () => {
     expect(sql).toContain('SET search_path = pg_catalog, public, app');
   });
 });
+
+describe('M20 verified learning registry migration guards', () => {
+  const sql = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../supabase/migrations/20261219020000_m20_verified_learning_registry.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+  it('stores versioned learning revisions behind service-role RPCs', () => {
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.learning_revisions');
+    expect(sql).toContain('app.api_propose_learning_revision');
+    expect(sql).toContain('app.api_review_learning_revision');
+    expect(sql).toContain('app.api_promote_learning_revision');
+    expect(sql).toContain('app.api_resolve_learning_revision');
+    expect(sql).toContain('app.api_revoke_learning_revision');
+    expect(sql).toContain('app.api_rollback_learning_revision');
+    expect(sql).toContain('self-approval is forbidden');
+    expect(sql).toContain('learning evidence must be sanitized');
+    expect(sql).toContain("s.external_key = 'owner'");
+    expect(sql).toContain('rollback cannot restore a revoked grant');
+    expect(sql).toContain('FORCE ROW LEVEL SECURITY');
+    expect(sql).toContain('TO service_role');
+    expect(sql).toContain('FROM PUBLIC, anon, authenticated');
+  });
+});

@@ -2126,6 +2126,7 @@ export function createApp(options?: {
   app.use('/v1/roma/project-health/schedules', requireHttpApiSecret);
   app.use('/v1/export/*', requireHttpApiSecret);
   app.use('/v1/privacy/*', requireHttpApiSecret);
+  app.use('/v1/learning/*', requireHttpApiSecret);
 
   app.post('/v1/webhooks/:connectorId', async (c) => {
     const connectorId = c.req.param('connectorId');
@@ -6843,5 +6844,232 @@ export function createApp(options?: {
     });
   });
 
+  app.post('/v1/learning/revisions', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const authz = c.get('authz');
+    const actorSubjectId = String(body.actor_subject_id ?? authz.subjectId);
+    if (authz.subjectId !== actorSubjectId) return c.json({ error: 'forbidden' }, 403);
+    const workspaceId = String(body.workspace_id ?? seedWorkspace);
+    const projectId = String(body.project_id ?? '');
+    const gw = c.get('gateway');
+    try {
+      if (gw) {
+        const created = await gw.proposeLearningRevision({
+          subjectId: actorSubjectId,
+          workspaceId,
+          projectId,
+          kind: String(body.kind ?? ''),
+          key: String(body.key ?? ''),
+          content: String(body.content ?? ''),
+          contentDigest: typeof body.content_digest === 'string' ? body.content_digest : null,
+          testedSha: typeof body.tested_sha === 'string' ? body.tested_sha : null,
+          artifactDigest: typeof body.artifact_digest === 'string' ? body.artifact_digest : null,
+          failureEvidence: typeof body.failure_evidence === 'string' ? body.failure_evidence : null,
+          passAfterEvidence:
+            typeof body.pass_after_evidence === 'string' ? body.pass_after_evidence : null,
+          testsPassed: body.tests_passed === true,
+          sourceStatus: typeof body.source_status === 'string' ? body.source_status : 'candidate',
+          scope: String(body.scope ?? ''),
+          allowedPrincipalIds: Array.isArray(body.allowed_principal_ids)
+            ? body.allowed_principal_ids.map(String)
+            : [],
+          expiresAt: typeof body.expires_at === 'string' ? body.expires_at : null,
+          rollbackParentId:
+            typeof body.rollback_parent_id === 'string' ? body.rollback_parent_id : null,
+          labels: Array.isArray(body.labels) ? body.labels.map(String) : [],
+          idempotencyKey: String(body.idempotency_key ?? ''),
+          sanitized: body.sanitized === true,
+        });
+        return c.json({ revision: created, backend: 'supabase' });
+      }
+      const revision = c.get('store').learning.propose({
+        workspaceId,
+        projectId,
+        kind: String(body.kind ?? '') as 'skill' | 'master_prompt' | 'lesson',
+        key: String(body.key ?? ''),
+        content: String(body.content ?? ''),
+        contentDigest: typeof body.content_digest === 'string' ? body.content_digest : undefined,
+        testedSha: typeof body.tested_sha === 'string' ? body.tested_sha : null,
+        artifactDigest: typeof body.artifact_digest === 'string' ? body.artifact_digest : null,
+        failureEvidence: typeof body.failure_evidence === 'string' ? body.failure_evidence : null,
+        passAfterEvidence:
+          typeof body.pass_after_evidence === 'string' ? body.pass_after_evidence : null,
+        testsPassed: body.tests_passed === true,
+        sourceStatus:
+          typeof body.source_status === 'string'
+            ? (body.source_status as 'verified' | 'candidate' | 'disputed' | 'retracted')
+            : 'candidate',
+        authorSubjectId: actorSubjectId,
+        scope: String(body.scope ?? ''),
+        allowedPrincipalIds: Array.isArray(body.allowed_principal_ids)
+          ? body.allowed_principal_ids.map(String)
+          : [],
+        expiresAt: typeof body.expires_at === 'string' ? body.expires_at : null,
+        rollbackParentId:
+          typeof body.rollback_parent_id === 'string' ? body.rollback_parent_id : null,
+        labels: Array.isArray(body.labels) ? body.labels.map(String) : [],
+        idempotencyKey: String(body.idempotency_key ?? ''),
+        sanitized: body.sanitized === true,
+      });
+      return c.json({ revision, backend: 'memory-store' });
+    } catch (err) {
+      return learningError(c, err);
+    }
+  });
+
+  app.post('/v1/learning/revisions/:id/review', async (c) => {
+    return mutateLearning(c, 'review');
+  });
+  app.post('/v1/learning/revisions/:id/promote', async (c) => {
+    return mutateLearning(c, 'promote');
+  });
+  app.post('/v1/learning/revisions/:id/revoke', async (c) => {
+    return mutateLearning(c, 'revoke');
+  });
+  app.post('/v1/learning/revisions/:id/rollback', async (c) => {
+    return mutateLearning(c, 'rollback');
+  });
+
+  app.post('/v1/learning/resolve', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const authz = c.get('authz');
+    const actorSubjectId = String(body.actor_subject_id ?? authz.subjectId);
+    if (authz.subjectId !== actorSubjectId) return c.json({ error: 'forbidden' }, 403);
+    const workspaceId = String(body.workspace_id ?? seedWorkspace);
+    const projectId = String(body.project_id ?? '');
+    const gw = c.get('gateway');
+    try {
+      if (gw) {
+        const revision = await gw.resolveLearningRevision({
+          subjectId: actorSubjectId,
+          workspaceId,
+          projectId,
+          kind: String(body.kind ?? ''),
+          key: String(body.key ?? ''),
+          requestedLabel: typeof body.label === 'string' ? body.label : null,
+        });
+        return c.json({ revision: revision ?? null, backend: 'supabase' });
+      }
+      const revision = c.get('store').learning.resolve({
+        workspaceId,
+        projectId,
+        kind: String(body.kind ?? '') as 'skill' | 'master_prompt' | 'lesson',
+        key: String(body.key ?? ''),
+        principalSubjectId: actorSubjectId,
+        requestedLabel: typeof body.label === 'string' ? body.label : null,
+      });
+      return c.json({ revision, backend: 'memory-store' });
+    } catch (err) {
+      return learningError(c, err);
+    }
+  });
+
   return app;
+}
+
+function learningError(
+  c: { json: (body: { error: string }, status: 400 | 403 | 404) => Response },
+  err: unknown,
+): Response {
+  const message = err instanceof Error ? err.message : String(err);
+  if (message.includes('forbidden') || message.includes('self-approval')) {
+    return c.json({ error: message }, 403);
+  }
+  if (message.includes('not found')) return c.json({ error: message }, 404);
+  return c.json({ error: message }, 400);
+}
+
+async function mutateLearning(
+  c: {
+    req: {
+      param: (name: string) => string;
+      json: () => Promise<unknown>;
+    };
+    get: (key: 'authz' | 'gateway' | 'store') => unknown;
+    json: (body: unknown, status?: 400 | 403 | 404) => Response;
+  },
+  action: 'review' | 'promote' | 'revoke' | 'rollback',
+): Promise<Response> {
+  const body = ((await c.req.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
+  const authz = c.get('authz') as { isOwner: boolean; subjectId: string };
+  if (!authz.isOwner) return c.json({ error: 'forbidden' }, 403);
+  const actorSubjectId = String(body.actor_subject_id ?? authz.subjectId);
+  if (authz.subjectId !== actorSubjectId) return c.json({ error: 'forbidden' }, 403);
+  const workspaceId = String(body.workspace_id ?? seedWorkspace);
+  const projectId = String(body.project_id ?? '');
+  const revisionId = c.req.param('id');
+  const gw = c.get('gateway') as SupabaseMemoryGateway | null;
+  const store = c.get('store') as MemoryStore;
+  try {
+    if (gw) {
+      const revision =
+        action === 'review'
+          ? await gw.reviewLearningRevision({
+              subjectId: actorSubjectId,
+              workspaceId,
+              projectId,
+              revisionId,
+              decision: body.decision === 'reject' ? 'reject' : 'approve',
+              expectedDigest: String(body.expected_digest ?? ''),
+            })
+          : action === 'promote'
+            ? await gw.promoteLearningRevision({
+                subjectId: actorSubjectId,
+                workspaceId,
+                projectId,
+                revisionId,
+                expectedDigest: String(body.expected_digest ?? ''),
+                expectedSha: typeof body.expected_sha === 'string' ? body.expected_sha : null,
+              })
+            : action === 'revoke'
+              ? await gw.revokeLearningRevision({
+                  subjectId: actorSubjectId,
+                  workspaceId,
+                  projectId,
+                  revisionId,
+                })
+              : await gw.rollbackLearningRevision({
+                  subjectId: actorSubjectId,
+                  workspaceId,
+                  projectId,
+                  revisionId,
+                });
+      return c.json({ revision, backend: 'supabase' });
+    }
+    const revision =
+      action === 'review'
+        ? store.learning.review({
+            revisionId,
+            workspaceId,
+            projectId,
+            reviewerSubjectId: actorSubjectId,
+            decision: body.decision === 'reject' ? 'reject' : 'approve',
+            expectedDigest: String(body.expected_digest ?? ''),
+          })
+        : action === 'promote'
+          ? store.learning.promote({
+              revisionId,
+              workspaceId,
+              projectId,
+              actorSubjectId,
+              expectedDigest: String(body.expected_digest ?? ''),
+              expectedSha: typeof body.expected_sha === 'string' ? body.expected_sha : null,
+            })
+          : action === 'revoke'
+            ? store.learning.revoke({
+                revisionId,
+                workspaceId,
+                projectId,
+                actorSubjectId,
+              })
+            : store.learning.rollback({
+                revisionId,
+                workspaceId,
+                projectId,
+                actorSubjectId,
+              });
+    return c.json({ revision, backend: 'memory-store' });
+  } catch (err) {
+    return learningError(c, err);
+  }
 }
