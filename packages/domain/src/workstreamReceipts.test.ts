@@ -57,6 +57,35 @@ describe('isolated workstream receipts', () => {
     if (before) expect(store.memories.get(before.id)?.status).toBe(before.status);
   });
 
+  it('does not return a stored receipt to a sibling or after revoke on idempotent propose', () => {
+    const registry = new WorkstreamReceiptRegistry();
+    const receipt = registry.propose(input());
+    expect(() =>
+      registry.propose(
+        input({
+          agentPrincipalId: roma,
+          authorSubjectId: roma,
+        }),
+      ),
+    ).toThrow(/forbidden/);
+    expect(registry.propose(input()).id).toBe(receipt.id);
+    registry.revoke({
+      receiptId: receipt.id,
+      workspaceId,
+      projectId,
+      actorSubjectId: owner,
+    });
+    expect(() => registry.propose(input())).toThrow(/revoked/);
+    expect(() =>
+      registry.propose(
+        input({
+          agentPrincipalId: roma,
+          authorSubjectId: roma,
+        }),
+      ),
+    ).toThrow(/forbidden/);
+  });
+
   it('hides a receipt from a sibling principal and stops reads after revoke', () => {
     const registry = new WorkstreamReceiptRegistry();
     const receipt = registry.propose(input());

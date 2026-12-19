@@ -104,6 +104,13 @@ export class WorkstreamReceiptRegistry {
       ) {
         throw new Error('workstream receipt idempotency conflict');
       }
+      if (
+        input.authorSubjectId !== WORKSPACE_OWNER_SUBJECT_ID &&
+        input.authorSubjectId !== existing.agentPrincipalId
+      ) {
+        throw new Error('forbidden');
+      }
+      if (existing.status === 'revoked') throw new Error('workstream receipt revoked');
       return existing;
     }
     const receipt: WorkstreamReceipt = {

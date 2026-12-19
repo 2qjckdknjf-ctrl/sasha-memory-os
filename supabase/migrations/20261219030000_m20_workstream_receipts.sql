@@ -177,6 +177,13 @@ BEGIN
        OR v_row.task_id <> btrim(p_task_id) THEN
       RAISE EXCEPTION 'workstream receipt idempotency conflict';
     END IF;
+    IF p_subject_id <> v_row.agent_principal_id
+       AND NOT app.is_workspace_owner(p_workspace_id, p_subject_id) THEN
+      RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+    END IF;
+    IF v_row.status = 'revoked' THEN
+      RAISE EXCEPTION 'workstream receipt revoked';
+    END IF;
     RETURN app.workstream_receipt_json(v_row);
   END IF;
 

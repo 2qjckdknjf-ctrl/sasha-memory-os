@@ -14,7 +14,9 @@ replace the frozen retrieval gates.
 - Acceptance requires the workspace owner, a passing verdict, a matching
   artifact digest, and a reviewer who is not the author.
 - Revoke or teardown stops the next read.
-- Replay of the same idempotency key returns one receipt.
+- Replay of the same idempotency key returns one receipt only to the owner or
+  the receipt principal. A sibling replay is denied, and a revoked receipt is
+  not returned.
 - ChatGPT Mode A stays exactly seven tools.
 
 ## Workload identity

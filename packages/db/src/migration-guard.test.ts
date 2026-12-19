@@ -770,6 +770,8 @@ describe('M20 isolated workstream receipt migration guards', () => {
     expect(sql).toContain('app.api_revoke_workstream_receipt');
     expect(sql).toContain('workstream snapshot text is not accepted');
     expect(sql).toContain('self-approval is forbidden');
+    expect(sql.split('p_subject_id <> v_row.agent_principal_id').length - 1).toBe(2);
+    expect(sql.split("v_row.status = 'revoked'").length - 1).toBe(2);
     expect(sql).toContain("s.external_key = 'owner'");
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).toContain('TO service_role');

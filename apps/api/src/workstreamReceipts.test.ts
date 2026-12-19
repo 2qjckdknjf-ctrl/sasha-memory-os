@@ -52,6 +52,28 @@ describe('isolated workstream receipt API', () => {
     const body = (await proposed.json()) as { receipt: { id: string; status: string } };
     expect(body.receipt.status).toBe('experimental');
 
+    const replayBySibling = await app.request('/v1/workstreams/receipts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': roma },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: roma,
+        workstream_id: 'grow-pilot',
+        task_id: 'task-a',
+        agent_principal_id: roma,
+        branch: 'cursor/example-349c',
+        run_id: 'run-sibling',
+        source_snapshot_digest: 'a'.repeat(64),
+        artifact_digest: 'b'.repeat(64),
+        verdict: 'pass',
+        metrics: { latency_ms: 15 },
+        idempotency_key: 'api-receipt-1',
+      }),
+    });
+    expect(replayBySibling.status).toBe(403);
+    expect(await replayBySibling.json()).toEqual({ error: 'forbidden' });
+
     const sibling = await app.request(`/v1/workstreams/receipts/${body.receipt.id}/get`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-subject-id': roma },
@@ -96,5 +118,29 @@ describe('isolated workstream receipt API', () => {
       }),
     });
     expect(hidden.status).toBe(400);
+
+    const replayAfterRevoke = await app.request('/v1/workstreams/receipts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': cursor },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: cursor,
+        workstream_id: 'grow-pilot',
+        task_id: 'task-a',
+        agent_principal_id: cursor,
+        branch: 'cursor/example-349c',
+        run_id: 'run-1',
+        source_snapshot_digest: 'a'.repeat(64),
+        artifact_digest: 'b'.repeat(64),
+        verdict: 'pass',
+        metrics: { latency_ms: 15 },
+        idempotency_key: 'api-receipt-1',
+      }),
+    });
+    expect(replayAfterRevoke.status).toBe(400);
+    const revokedBody = (await replayAfterRevoke.json()) as { error?: string; receipt?: unknown };
+    expect(revokedBody.error).toMatch(/revoked/);
+    expect(revokedBody.receipt).toBeUndefined();
   });
 });
