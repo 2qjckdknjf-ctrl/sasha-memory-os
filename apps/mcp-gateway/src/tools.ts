@@ -3270,6 +3270,20 @@ async function callLearningTool(
   ) {
     throw new Error('forbidden');
   }
+  if (
+    (name === 'learning.review' ||
+      name === 'learning.promote' ||
+      name === 'learning.revoke' ||
+      name === 'learning.rollback') &&
+    !authorize(authz, {
+      resourceType: 'memory',
+      action: 'write',
+      projectId,
+      sensitivity: 'internal',
+    })
+  ) {
+    throw new Error('forbidden');
+  }
 
   switch (name) {
     case 'learning.propose': {
