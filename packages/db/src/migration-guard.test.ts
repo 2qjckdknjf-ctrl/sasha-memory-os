@@ -865,6 +865,30 @@ describe('M20 workstream propose ACL guard', () => {
   });
 });
 
+describe('M20 workstream receipt ACL guard', () => {
+  const sql = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../../supabase/migrations/20261219090000_m20_workstream_receipt_acl.sql',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+
+  it('requires current project ACL before get, accept, or revoke', () => {
+    expect(sql).toContain('app.api_get_workstream_receipt');
+    expect(sql).toContain('app.api_accept_workstream_receipt');
+    expect(sql).toContain('app.api_revoke_workstream_receipt');
+    expect(sql).toContain("app.has_acl(p_workspace_id, 'memory', 'read', p_project_id, 'internal')");
+    expect(sql).toContain("app.has_acl(p_workspace_id, 'memory', 'write', p_project_id, 'internal')");
+    expect(sql).toContain('project_id required');
+    expect(sql).toContain('TO service_role');
+    expect(sql).toContain('FROM PUBLIC, anon, authenticated');
+    expect(sql).not.toContain('memory-mcp');
+  });
+});
+
 describe('M20 isolated workstream receipt migration guards', () => {
   const sql = readFileSync(
     fileURLToPath(

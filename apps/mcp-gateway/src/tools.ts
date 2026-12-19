@@ -3540,6 +3540,16 @@ async function callWorkstreamTool(
       });
     }
     case 'workstream.get': {
+      if (
+        !authorize(authz, {
+          resourceType: 'memory',
+          action: 'read',
+          projectId,
+          sensitivity: 'internal',
+        })
+      ) {
+        throw new Error('forbidden');
+      }
       const receiptId = String(args.receipt_id ?? '');
       if (gateway) {
         return gateway.getWorkstreamReceipt({
@@ -3558,6 +3568,16 @@ async function callWorkstreamTool(
     }
     case 'workstream.accept': {
       if (!authz.isOwner) throw new Error('forbidden');
+      if (
+        !authorize(authz, {
+          resourceType: 'memory',
+          action: 'write',
+          projectId,
+          sensitivity: 'internal',
+        })
+      ) {
+        throw new Error('forbidden');
+      }
       const receiptId = String(args.receipt_id ?? '');
       const expectedArtifactDigest = String(args.expected_artifact_digest ?? '');
       if (gateway) {
@@ -3578,6 +3598,16 @@ async function callWorkstreamTool(
       });
     }
     case 'workstream.revoke': {
+      if (
+        !authorize(authz, {
+          resourceType: 'memory',
+          action: 'write',
+          projectId,
+          sensitivity: 'internal',
+        })
+      ) {
+        throw new Error('forbidden');
+      }
       const receiptId = String(args.receipt_id ?? '');
       if (gateway) {
         return gateway.revokeWorkstreamReceipt({

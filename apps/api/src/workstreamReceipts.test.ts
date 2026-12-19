@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createSeededStore } from '@memory-os/domain';
 import { createApp } from './app.js';
 
 const workspaceId = '11111111-1111-4111-8111-111111111111';
@@ -186,5 +187,83 @@ describe('isolated workstream receipt API', () => {
     });
     expect(stale.status).toBe(403);
     await expect(stale.json()).resolves.toEqual({ error: 'forbidden' });
+  });
+
+  it('refuses receipt get, accept, and revoke when the caller lacks current project ACL', async () => {
+    const store = createSeededStore();
+    const receipt = store.workstreams.propose({
+      workspaceId,
+      projectId,
+      workstreamId: 'grow-pilot',
+      taskId: 'task-read-acl',
+      agentPrincipalId: roma,
+      branch: 'cursor/example-349c',
+      runId: 'run-read-acl',
+      sourceSnapshotDigest: 'a'.repeat(64),
+      artifactDigest: 'b'.repeat(64),
+      verdict: 'pass',
+      metrics: { latency_ms: 15 },
+      sourceMemoryId: null,
+      authorSubjectId: roma,
+      idempotencyKey: 'api-receipt-read-acl',
+    });
+    const app = createApp({ store });
+
+    const missingProject = await app.request(`/v1/workstreams/receipts/${receipt.id}/get`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': cursor },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        actor_subject_id: cursor,
+      }),
+    });
+    expect(missingProject.status).toBe(400);
+    await expect(missingProject.json()).resolves.toEqual({ error: 'project_id required' });
+
+    const staleGet = await app.request(`/v1/workstreams/receipts/${receipt.id}/get`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': roma },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: roma,
+      }),
+    });
+    expect(staleGet.status).toBe(403);
+    await expect(staleGet.json()).resolves.toEqual({ error: 'forbidden' });
+
+    const staleAccept = await app.request(`/v1/workstreams/receipts/${receipt.id}/accept`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': roma },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: roma,
+        expected_artifact_digest: 'b'.repeat(64),
+      }),
+    });
+    expect(staleAccept.status).toBe(403);
+
+    const staleRevoke = await app.request(`/v1/workstreams/receipts/${receipt.id}/revoke`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': roma },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: roma,
+      }),
+    });
+    expect(staleRevoke.status).toBe(403);
+
+    const ownerGet = await app.request(`/v1/workstreams/receipts/${receipt.id}/get`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': owner },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: owner,
+      }),
+    });
+    expect(ownerGet.status).toBe(200);
   });
 });
