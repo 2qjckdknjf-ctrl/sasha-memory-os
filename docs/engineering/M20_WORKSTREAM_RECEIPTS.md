@@ -1,0 +1,39 @@
+# M20 — isolated workstream receipts
+
+Status: implementation slice. This is not a runtime milestone and does not
+replace the frozen retrieval gates.
+
+## Contract
+
+- A receipt stores the source snapshot digest, task and agent principal, branch,
+  run, artifact digest, verdict, and bounded numeric metrics.
+- Raw snapshot text, customer content, and secret-like values are rejected.
+- An experimental receipt does not create or promote canonical memory.
+- Only the workspace owner or the receipt principal can read it. A sibling
+  principal is denied.
+- Acceptance requires the workspace owner, a passing verdict, a matching
+  artifact digest, and a reviewer who is not the author.
+- Revoke or teardown stops the next read.
+- Replay of the same idempotency key returns one receipt.
+- ChatGPT Mode A stays exactly seven tools.
+
+## Workload identity
+
+WAG remains an optional adapter candidate. This slice does not add a new auth
+runtime. Without verified issuer access, WAG stays `BLOCKED`.
+
+## Apply boundary
+
+Do not apply `20261219030000_m20_workstream_receipts.sql` before this slice is
+merged and required CI has passed. The earlier learning migration
+`20261219020000_m20_verified_learning_registry.sql` is also still unapplied:
+main CI for `ad3967b` failed the live retrieval gate with
+`samples=12 failed=0 p95_ms=2296 threshold_ms=2000`. That receipt stays failed.
+The 2000 ms threshold is unchanged.
+
+Main run `50428307912` overlapped `live-control-center-e2e`, and the earlier
+green main run `50425208226` overlapped the same way. The slow sample spent
+about 1.8 s before `api_validate_secret` completed. Postgres execution for that
+RPC stayed in milliseconds, and no control-center RPC completed during the slow
+sample. This slice does not treat that overlap as the cause and does not retry
+the failed gate.

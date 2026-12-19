@@ -1,0 +1,100 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from './app.js';
+
+const workspaceId = '11111111-1111-4111-8111-111111111111';
+const projectId = '44444444-4444-4444-8444-444444444402';
+const owner = '33333333-3333-4333-8333-333333333301';
+const cursor = '33333333-3333-4333-8333-333333333303';
+const roma = '33333333-3333-4333-8333-333333333304';
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe('isolated workstream receipt API', () => {
+  it('rejects receipt reads without the API secret outside local mode', async () => {
+    vi.stubEnv('MEMORY_OS_ENV', 'production');
+    vi.stubEnv('MEMORY_OS_REQUIRE_API_AUTH', '');
+    vi.stubEnv('MEMORY_OS_API_SECRET', 'workstream-secret');
+    const app = createApp({});
+    const response = await app.request('/v1/workstreams/receipts/missing/get', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': owner },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: owner,
+      }),
+    });
+    expect(response.status).toBe(401);
+  });
+
+  it('accepts an independent passing receipt and hides it from a sibling after revoke', async () => {
+    const app = createApp({});
+    const proposed = await app.request('/v1/workstreams/receipts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': cursor },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: cursor,
+        workstream_id: 'grow-pilot',
+        task_id: 'task-a',
+        agent_principal_id: cursor,
+        branch: 'cursor/example-349c',
+        run_id: 'run-1',
+        source_snapshot_digest: 'a'.repeat(64),
+        artifact_digest: 'b'.repeat(64),
+        verdict: 'pass',
+        metrics: { latency_ms: 15 },
+        idempotency_key: 'api-receipt-1',
+      }),
+    });
+    expect(proposed.status).toBe(200);
+    const body = (await proposed.json()) as { receipt: { id: string; status: string } };
+    expect(body.receipt.status).toBe('experimental');
+
+    const sibling = await app.request(`/v1/workstreams/receipts/${body.receipt.id}/get`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': roma },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: roma,
+      }),
+    });
+    expect(sibling.status).toBe(403);
+
+    const accepted = await app.request(`/v1/workstreams/receipts/${body.receipt.id}/accept`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': owner },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: owner,
+        expected_artifact_digest: 'b'.repeat(64),
+      }),
+    });
+    expect(accepted.status).toBe(200);
+
+    const revoked = await app.request(`/v1/workstreams/receipts/${body.receipt.id}/revoke`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': owner },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: owner,
+      }),
+    });
+    expect(revoked.status).toBe(200);
+
+    const hidden = await app.request(`/v1/workstreams/receipts/${body.receipt.id}/get`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-subject-id': cursor },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: cursor,
+      }),
+    });
+    expect(hidden.status).toBe(400);
+  });
+});
