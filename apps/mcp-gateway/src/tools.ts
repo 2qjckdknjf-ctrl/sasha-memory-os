@@ -1344,6 +1344,7 @@ export const mcpTools: McpTool[] = [
         revision_id: { type: 'string' },
         decision: { type: 'string', enum: ['approve', 'reject'] },
         expected_digest: { type: 'string' },
+        expected_artifact_digest: { type: 'string' },
       },
       required: [
         'workspace_id',
@@ -1368,6 +1369,7 @@ export const mcpTools: McpTool[] = [
         revision_id: { type: 'string' },
         expected_digest: { type: 'string' },
         expected_sha: { type: 'string' },
+        expected_artifact_digest: { type: 'string' },
       },
       required: [
         'workspace_id',
@@ -3319,6 +3321,10 @@ async function callLearningTool(
           revisionId,
           decision,
           expectedDigest,
+          expectedArtifactDigest:
+            typeof args.expected_artifact_digest === 'string'
+              ? args.expected_artifact_digest
+              : null,
         });
       }
       return store.learning.review({
@@ -3328,6 +3334,10 @@ async function callLearningTool(
         reviewerSubjectId: subjectId,
         decision,
         expectedDigest,
+        expectedArtifactDigest:
+          typeof args.expected_artifact_digest === 'string'
+            ? args.expected_artifact_digest
+            : null,
       });
     }
     case 'learning.promote': {
@@ -3342,6 +3352,10 @@ async function callLearningTool(
           revisionId,
           expectedDigest,
           expectedSha,
+          expectedArtifactDigest:
+            typeof args.expected_artifact_digest === 'string'
+              ? args.expected_artifact_digest
+              : null,
         });
       }
       return store.learning.promote({
@@ -3351,6 +3365,10 @@ async function callLearningTool(
         actorSubjectId: subjectId,
         expectedDigest,
         expectedSha,
+        expectedArtifactDigest:
+          typeof args.expected_artifact_digest === 'string'
+            ? args.expected_artifact_digest
+            : null,
       });
     }
     case 'learning.resolve': {

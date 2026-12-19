@@ -7165,6 +7165,10 @@ async function mutateLearning(
               revisionId,
               decision: body.decision === 'reject' ? 'reject' : 'approve',
               expectedDigest: String(body.expected_digest ?? ''),
+              expectedArtifactDigest:
+                typeof body.expected_artifact_digest === 'string'
+                  ? body.expected_artifact_digest
+                  : null,
             })
           : action === 'promote'
             ? await gw.promoteLearningRevision({
@@ -7174,6 +7178,10 @@ async function mutateLearning(
                 revisionId,
                 expectedDigest: String(body.expected_digest ?? ''),
                 expectedSha: typeof body.expected_sha === 'string' ? body.expected_sha : null,
+                expectedArtifactDigest:
+                  typeof body.expected_artifact_digest === 'string'
+                    ? body.expected_artifact_digest
+                    : null,
               })
             : action === 'revoke'
               ? await gw.revokeLearningRevision({
@@ -7199,6 +7207,10 @@ async function mutateLearning(
             reviewerSubjectId: actorSubjectId,
             decision: body.decision === 'reject' ? 'reject' : 'approve',
             expectedDigest: String(body.expected_digest ?? ''),
+            expectedArtifactDigest:
+              typeof body.expected_artifact_digest === 'string'
+                ? body.expected_artifact_digest
+                : null,
           })
         : action === 'promote'
           ? store.learning.promote({
@@ -7208,6 +7220,10 @@ async function mutateLearning(
               actorSubjectId,
               expectedDigest: String(body.expected_digest ?? ''),
               expectedSha: typeof body.expected_sha === 'string' ? body.expected_sha : null,
+              expectedArtifactDigest:
+                typeof body.expected_artifact_digest === 'string'
+                  ? body.expected_artifact_digest
+                  : null,
             })
           : action === 'revoke'
             ? store.learning.revoke({

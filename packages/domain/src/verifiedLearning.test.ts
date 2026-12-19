@@ -49,6 +49,7 @@ function promoteLesson(registry: LearningRegistry, input = lessonInput()) {
     reviewerSubjectId: reviewer,
     decision: 'approve',
     expectedDigest: proposed.contentDigest,
+    expectedArtifactDigest: proposed.artifactDigest,
   });
   return registry.promote({
     revisionId: proposed.id,
@@ -57,6 +58,7 @@ function promoteLesson(registry: LearningRegistry, input = lessonInput()) {
     actorSubjectId: reviewer,
     expectedDigest: proposed.contentDigest,
     expectedSha: sha,
+    expectedArtifactDigest: proposed.artifactDigest,
   });
 }
 
@@ -99,6 +101,7 @@ describe('verified learning registry', () => {
       reviewerSubjectId: reviewer,
       decision: 'approve',
       expectedDigest: failed.contentDigest,
+      expectedArtifactDigest: failed.artifactDigest,
     });
     expect(() =>
       registry.promote({
@@ -108,6 +111,7 @@ describe('verified learning registry', () => {
         actorSubjectId: reviewer,
         expectedDigest: failed.contentDigest,
         expectedSha: sha,
+        expectedArtifactDigest: failed.artifactDigest,
       }),
     ).toThrow(/tests did not pass/);
 
@@ -172,6 +176,7 @@ describe('verified learning registry', () => {
       actorSubjectId: reviewer,
       expectedDigest: first.contentDigest,
       expectedSha: sha,
+      expectedArtifactDigest: first.artifactDigest,
     });
     expect(replay.id).toBe(first.id);
     const again = registry.propose(lessonInput());
@@ -354,5 +359,42 @@ describe('verified learning registry', () => {
         principalSubjectId: consumer,
       }),
     ).toBeNull();
+  });
+
+  it('rejects lesson approval and promotion when the artifact digest does not match', () => {
+    const registry = new LearningRegistry();
+    const proposed = registry.propose(lessonInput({ idempotencyKey: 'artifact-pin' }));
+    expect(() =>
+      registry.review({
+        revisionId: proposed.id,
+        workspaceId,
+        projectId,
+        reviewerSubjectId: reviewer,
+        decision: 'approve',
+        expectedDigest: proposed.contentDigest,
+        expectedArtifactDigest: 'e'.repeat(64),
+      }),
+    ).toThrow(/artifact digest mismatch/);
+
+    registry.review({
+      revisionId: proposed.id,
+      workspaceId,
+      projectId,
+      reviewerSubjectId: reviewer,
+      decision: 'approve',
+      expectedDigest: proposed.contentDigest,
+      expectedArtifactDigest: proposed.artifactDigest,
+    });
+    expect(() =>
+      registry.promote({
+        revisionId: proposed.id,
+        workspaceId,
+        projectId,
+        actorSubjectId: reviewer,
+        expectedDigest: proposed.contentDigest,
+        expectedSha: sha,
+        expectedArtifactDigest: proposed.contentDigest,
+      }),
+    ).toThrow(/artifact digest mismatch/);
   });
 });

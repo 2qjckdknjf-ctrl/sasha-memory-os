@@ -20,6 +20,10 @@ milestone and does not replace the frozen retrieval gates.
   and is not applied until that slice is merged and trusted main CI passes.
 - Failed tests, candidate/disputed/retracted sources, self-approval, wrong project,
   stale grants, and digest or SHA mismatch do not export.
+- Lesson approval and promotion also require `expected_artifact_digest` to equal the
+  stored artifact digest. That pin is separate from the content digest. The matching
+  SQL change is `20261219050000_m20_learning_artifact_digest_pin.sql` and is not
+  applied until that slice is merged and trusted main CI passes.
 - Replay of the same idempotency key or promotion returns one logical artifact.
 - `learning.resolve` returns only the promoted revision allowed for that principal.
   Labels `latest` and `trusted` do not raise rights.

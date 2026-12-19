@@ -2642,6 +2642,7 @@ export class SupabaseMemoryGateway {
     revisionId: string;
     decision: 'approve' | 'reject';
     expectedDigest: string;
+    expectedArtifactDigest?: string | null;
   }) {
     const { data, error } = await this.client.rpc('api_review_learning_revision', {
       p_secret: this.apiSecret,
@@ -2651,6 +2652,7 @@ export class SupabaseMemoryGateway {
       p_revision_id: input.revisionId,
       p_decision: input.decision,
       p_expected_digest: input.expectedDigest,
+      p_expected_artifact_digest: input.expectedArtifactDigest ?? null,
     });
     if (error) throw error;
     return data;
@@ -2663,6 +2665,7 @@ export class SupabaseMemoryGateway {
     revisionId: string;
     expectedDigest: string;
     expectedSha?: string | null;
+    expectedArtifactDigest?: string | null;
   }) {
     const { data, error } = await this.client.rpc('api_promote_learning_revision', {
       p_secret: this.apiSecret,
@@ -2672,6 +2675,7 @@ export class SupabaseMemoryGateway {
       p_revision_id: input.revisionId,
       p_expected_digest: input.expectedDigest,
       p_expected_sha: input.expectedSha ?? null,
+      p_expected_artifact_digest: input.expectedArtifactDigest ?? null,
     });
     if (error) throw error;
     return data;
