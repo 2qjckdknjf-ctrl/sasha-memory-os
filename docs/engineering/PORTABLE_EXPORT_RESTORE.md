@@ -18,7 +18,9 @@ restore, or privacy-export replacement.
 ## Offline package
 
 `packages/domain/src/portablePackage.ts` builds
-`memory-os.portable-package.v1` from already loaded local records:
+`memory-os.portable-package.v1` from already loaded local records. The helper
+stays off the `@memory-os/domain` barrel so browser typecheck does not pull in
+Node crypto:
 
 - JSON keeps memory ids, `sourceEventId`, project id, provenance metadata,
   `supersededBy`, source events and conflict versions.
