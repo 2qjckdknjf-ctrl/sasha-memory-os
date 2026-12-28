@@ -157,4 +157,5 @@ node -e '
 ' "$KEY"
 
 echo
+echo "transport_smoke=pass operational_freshness=not_established"
 echo "smoke-mcp-chatgpt ok"

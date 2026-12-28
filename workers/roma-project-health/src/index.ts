@@ -759,7 +759,7 @@ export function buildRomaProjectHealthSummary(input: {
       safeProjectContextItemTexts(contextPack, contextPack.unresolvedConflicts),
     ),
     formatList('Next work', safeProjectContextItemTexts(contextPack, contextPack.nextWork)),
-    `- Source freshness: ${contextPack.sourceFreshness.status}`,
+    `- Source freshness: ${contextPack.sourceFreshness.status} (operational evidence; transport smoke is not evidence)`,
     `- Release evidence refs: ${releaseRefs.length}`,
     `- Budget: ${contextPack.budget.estimatedTokens}/${contextPack.budget.maxTokens} estimated tokens`,
     '',

@@ -25,6 +25,8 @@ create a new wizard, support UI, or operations UI.
 - Production SQL apply is not part of onboarding.
 - `scripts/smoke-mcp-chatgpt.sh` and `scripts/smoke-api.sh` are evidence only,
   not the onboarding flow.
+- A passing transport smoke proves the MCP path responds. Operational evidence
+  freshness remains the 24-hour `sourceFreshness` SLA on the project context pack.
 
 ## Connect ChatGPT Mode A
 

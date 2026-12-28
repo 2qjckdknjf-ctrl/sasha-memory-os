@@ -122,6 +122,7 @@ export const OFFICIAL_M18_PROJECT_CONTEXT_PACK = {
     crossProjectRecordFailsClosed: true,
     citationsRequiredForClaims: true,
     sourceFreshnessRequired: true,
+    operationalFreshnessIndependentOfTransportSmoke: true,
     tokenBudgetRequired: true,
     noDefaultProjectFallback: true,
     modeAToolCount: 7,
@@ -890,6 +891,14 @@ export function buildProjectContextPack(
   const ageSeconds = newestMs === null
     ? null
     : Math.max(0, Math.floor((now.getTime() - newestMs) / 1000));
+  const freshnessStatus =
+    ageSeconds === null
+      ? 'unknown'
+      : ageSeconds <= PROJECT_CONTEXT_FRESHNESS_SLA_SECONDS
+        ? 'fresh'
+        : 'stale';
+  const freshnessText =
+    `Freshness: ${freshnessStatus}; basis=operational_evidence; transport_smoke=not_evidence`;
   const handoffItemCount =
     handoffCompleted.length +
     handoffValidation.length +
@@ -915,6 +924,7 @@ export function buildProjectContextPack(
   let goalChars = 420;
   let citationTitleChars = 220;
   let expandedText = true;
+  let includeFreshnessText = true;
   let includeCurrentMilestone = true;
   let includeLatestHandoff = true;
   const minimumCanonicalLimit = canonicalSources.length > 0 ? 1 : 0;
@@ -1095,8 +1105,11 @@ export function buildProjectContextPack(
           nextWork.length
             ? `Next: ${nextWork.map((item) => item.text).join('; ')}`
             : 'Next: unavailable',
+          ...(includeFreshnessText ? [freshnessText] : []),
         ].join('\n')
-      : `Project ${projectId}; use structured fields and citations.`;
+      : includeFreshnessText
+        ? `Project ${projectId}; use structured fields and citations.\n${freshnessText}`
+        : `Project ${projectId}; use structured fields and citations.`;
     const pack: ProjectContextPack = {
       packVersion: OFFICIAL_M18_PROJECT_CONTEXT_PACK_VERSION,
       projectId,
@@ -1110,12 +1123,7 @@ export function buildProjectContextPack(
       unresolvedConflicts,
       nextWork,
       sourceFreshness: {
-        status:
-          ageSeconds === null
-            ? 'unknown'
-            : ageSeconds <= PROJECT_CONTEXT_FRESHNESS_SLA_SECONDS
-              ? 'fresh'
-              : 'stale',
+        status: freshnessStatus,
         newestRecordedAt: newestAt,
         ageSeconds,
         slaSeconds: PROJECT_CONTEXT_FRESHNESS_SLA_SECONDS,
@@ -1161,7 +1169,8 @@ export function buildProjectContextPack(
   let truncated = false;
   while (pack.budget.estimatedTokens > maxTokens) {
     truncated = true;
-    if (mergeLimit > minimumMergeLimit) mergeLimit -= 1;
+    if (includeFreshnessText) includeFreshnessText = false;
+    else if (mergeLimit > minimumMergeLimit) mergeLimit -= 1;
     else if (summaryChars > 80) summaryChars -= 40;
     else if (canonicalLimit > minimumCanonicalLimit) canonicalLimit -= 1;
     else if (blockerLimit > 1) blockerLimit -= 1;

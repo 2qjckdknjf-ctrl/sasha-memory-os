@@ -183,6 +183,7 @@ jobs:
           MEMORY_OS_API_SECRET="$LIVE_SECRET" \
           ./scripts/smoke-mcp-chatgpt.sh
           echo "m6_edge_smoke=pass"
+          echo "m6_edge_smoke_kind=transport_only operational_freshness=not_established"
 
       - name: Live read-only M20 retrieval performance gate
         if: steps.preflight.outputs.status == 'ready'

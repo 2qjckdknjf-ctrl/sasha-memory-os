@@ -86,6 +86,9 @@ describe('M18.2 project context pack', () => {
     });
     expect(pack.sourceFreshness.status).toBe('fresh');
     expect(pack.sourceFreshness.citations).toEqual(['handoff:handoff-1']);
+    expect(pack.text).toContain(
+      'Freshness: fresh; basis=operational_evidence; transport_smoke=not_evidence',
+    );
     expect(pack.citations.map((citation) => citation.id)).toContain('memory:m18-1');
     expect(pack.citations.map((citation) => citation.id)).toContain(
       'handoff:handoff-1',
@@ -458,6 +461,60 @@ describe('M18.2 project context pack', () => {
     );
     expect(pack.sourceFreshness.citations).toEqual(['memory:accepted-runtime']);
     expect(pack.sourceFreshness.status).toBe('stale');
+  });
+
+  it('keeps operational freshness independent of a transport smoke marker', () => {
+    const smokeMarker =
+      'm6_edge_smoke=pass smoke-mcp-chatgpt ok transport_smoke=pass';
+    const stalePack = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'stale-smoke-marker',
+            title: 'Stale operational evidence',
+            content: `${smokeMarker}\nNext canonical slice: STALE_NEXT`,
+            recordedAt: '2026-11-26T10:00:00.000Z',
+          }),
+        ],
+      },
+      {
+        projectId,
+        now: new Date('2026-12-10T12:00:00.000Z'),
+      },
+    );
+    expect(stalePack.sourceFreshness).toMatchObject({
+      status: 'stale',
+      newestRecordedAt: '2026-11-26T10:00:00.000Z',
+    });
+    expect(stalePack.text).toContain(
+      'Freshness: stale; basis=operational_evidence; transport_smoke=not_evidence',
+    );
+
+    const unknownPack = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'unknown-smoke-marker',
+            title: 'Smoke marker without a timestamp',
+            content: smokeMarker,
+            recordedAt: '',
+          }),
+        ],
+      },
+      {
+        projectId,
+        now: new Date('2026-12-10T12:00:00.000Z'),
+      },
+    );
+    expect(unknownPack.sourceFreshness).toMatchObject({
+      status: 'unknown',
+      newestRecordedAt: null,
+    });
+    expect(unknownPack.text).toContain(
+      'Freshness: unknown; basis=operational_evidence; transport_smoke=not_evidence',
+    );
   });
 
   it('matches milestone markers only at M-digit token boundaries', () => {
@@ -862,6 +919,8 @@ describe('M18.2 project context pack', () => {
       projectEchoMustMatch: true,
       crossProjectRecordFailsClosed: true,
       citationsRequiredForClaims: true,
+      sourceFreshnessRequired: true,
+      operationalFreshnessIndependentOfTransportSmoke: true,
       tokenBudgetRequired: true,
       noDefaultProjectFallback: true,
       modeAToolCount: 7,

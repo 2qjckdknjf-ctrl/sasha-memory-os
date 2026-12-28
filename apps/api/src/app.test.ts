@@ -1657,6 +1657,10 @@ describe('memory api demo slice', () => {
     expect(body.canonicalDecisions.length).toBeGreaterThan(0);
     expect(body.citations.length).toBeGreaterThan(0);
     expect(body.budget.estimatedTokens).toBeLessThanOrEqual(900);
+    expect(['fresh', 'stale', 'unknown']).toContain(body.sourceFreshness.status);
+    expect(body.text).toContain(
+      `Freshness: ${body.sourceFreshness.status}; basis=operational_evidence; transport_smoke=not_evidence`,
+    );
 
     const invalid = await app.request(
       `/v1/projects/${memoryOsProjectId}/context-pack?max_tokens=invalid`,

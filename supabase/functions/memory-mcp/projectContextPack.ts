@@ -666,6 +666,14 @@ export function buildEdgeProjectContextPack(
   const ageSeconds = newestMs === null
     ? null
     : Math.max(0, Math.floor((now.getTime() - newestMs) / 1000));
+  const freshnessStatus =
+    ageSeconds === null
+      ? "unknown"
+      : ageSeconds <= FRESHNESS_SLA_SECONDS
+      ? "fresh"
+      : "stale";
+  const freshnessText =
+    `Freshness: ${freshnessStatus}; basis=operational_evidence; transport_smoke=not_evidence`;
   const stateBlocked = stateValues(raw.state, "blocked");
   const stateDefinesBlocked = Object.prototype.hasOwnProperty.call(
     statePayload,
@@ -778,6 +786,7 @@ export function buildEdgeProjectContextPack(
   let goalChars = 420;
   let citationTitleChars = 220;
   let expandedText = true;
+  let includeFreshnessText = true;
   let includeCurrentMilestone = true;
   let includeLatestHandoff = true;
   const minimumCanonicalLimit = canonicalSources.length > 0 ? 1 : 0;
@@ -944,7 +953,10 @@ export function buildEdgeProjectContextPack(
         nextWork.length
           ? `Next: ${nextWork.map((item) => item.text).join("; ")}`
           : "Next: unavailable",
+        ...(includeFreshnessText ? [freshnessText] : []),
       ].join("\n")
+      : includeFreshnessText
+      ? `Project ${projectId}; use structured fields and citations.\n${freshnessText}`
       : `Project ${projectId}; use structured fields and citations.`;
     const pack = {
       packVersion: EDGE_PROJECT_CONTEXT_PACK_VERSION,
@@ -959,11 +971,7 @@ export function buildEdgeProjectContextPack(
       unresolvedConflicts,
       nextWork,
       sourceFreshness: {
-        status: ageSeconds === null
-          ? "unknown"
-          : ageSeconds <= FRESHNESS_SLA_SECONDS
-          ? "fresh"
-          : "stale",
+        status: freshnessStatus,
         newestRecordedAt,
         ageSeconds,
         slaSeconds: FRESHNESS_SLA_SECONDS,
@@ -1013,7 +1021,8 @@ export function buildEdgeProjectContextPack(
   let truncated = false;
   while (pack.budget.estimatedTokens > maxTokens) {
     truncated = true;
-    if (mergeLimit > minimumMergeLimit) mergeLimit -= 1;
+    if (includeFreshnessText) includeFreshnessText = false;
+    else if (mergeLimit > minimumMergeLimit) mergeLimit -= 1;
     else if (summaryChars > 80) summaryChars -= 40;
     else if (canonicalLimit > minimumCanonicalLimit) canonicalLimit -= 1;
     else if (blockerLimit > 1) blockerLimit -= 1;
