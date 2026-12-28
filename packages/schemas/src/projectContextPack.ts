@@ -3,6 +3,7 @@ export const DEFAULT_PROJECT_CONTEXT_MAX_TOKENS = 1800;
 export const MIN_PROJECT_CONTEXT_MAX_TOKENS = 768;
 export const MAX_PROJECT_CONTEXT_MAX_TOKENS = 8000;
 export const PROJECT_CONTEXT_FRESHNESS_SLA_SECONDS = 24 * 60 * 60;
+const PROJECT_CONTEXT_CLOCK_SKEW_MS = 60_000;
 
 type JsonRecord = Record<string, unknown>;
 
@@ -147,8 +148,18 @@ function sameProject(left: string, right: string): boolean {
 }
 
 function dateMs(value: unknown): number | null {
-  const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+  const parsed = typeof value === 'string' ? Date.parse(value.trim()) : Number.NaN;
   return Number.isNaN(parsed) ? null : parsed;
+}
+
+function isFutureEvidenceTimestamp(
+  timestampMs: number | null,
+  now: Date,
+): boolean {
+  return (
+    timestampMs !== null &&
+    timestampMs > now.getTime() + PROJECT_CONTEXT_CLOCK_SKEW_MS
+  );
 }
 
 function normalizedText(value: unknown, maxChars: number): string {
@@ -650,7 +661,7 @@ export function buildProjectContextPack(
     stateRow.updatedAt ?? stateRow.updated_at ??
       stateRow.createdAt ?? stateRow.created_at,
   );
-  if (stateTimestamp !== null && stateTimestamp > now.getTime()) {
+  if (isFutureEvidenceTimestamp(stateTimestamp, now)) {
     throw new Error('project context state timestamp is in the future');
   }
   const stateCitation: ProjectContextCitation | null = stringOf(stateRow.id)
@@ -678,7 +689,7 @@ export function buildProjectContextPack(
     throw new Error('project context handoff project mismatch');
   }
   const handoffTimestamp = dateMs(handoffRow.createdAt ?? handoffRow.created_at);
-  if (handoffTimestamp !== null && handoffTimestamp > now.getTime()) {
+  if (isFutureEvidenceTimestamp(handoffTimestamp, now)) {
     throw new Error('project context handoff timestamp is in the future');
   }
   const handoffPayload = objectOf(handoffRow.payload);
