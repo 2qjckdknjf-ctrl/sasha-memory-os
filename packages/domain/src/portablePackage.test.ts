@@ -186,4 +186,107 @@ describe('portable Markdown+JSON export restore', () => {
       }),
     ).toThrow('portable package missing source event');
   });
+
+  it('restores CRLF markdown and keeps a referenced workspace-scoped source event', () => {
+    const { store, current } = seedStore();
+    const sourceEventId = current.sourceEventId;
+    if (!sourceEventId) throw new Error('expected source event');
+    const event = store.events.get(sourceEventId);
+    if (!event) throw new Error('expected stored source event');
+    store.events.set(sourceEventId, { ...event, projectId: null });
+    const pkg = buildPortablePackage({
+      workspaceId,
+      projectId: memoryOsProjectId,
+      exportedAt: '2026-12-28T13:00:00.000Z',
+      memories: [...store.memories.values()],
+      sourceEvents: [...store.events.values()],
+      conflicts: [...store.memoryConflicts.values()],
+    });
+    const files = serializePortablePackage(pkg);
+    const restored = restorePortablePackage({
+      projectId: memoryOsProjectId,
+      markdown: files.markdown.replace(/\n/g, '\r\n'),
+      json: files.json,
+    });
+
+    expect(pkg.sourceEvents.some((item) => item.id === sourceEventId && item.projectId === null)).toBe(true);
+    expect(restored.memories.map((memory) => memory.id)).toContain(current.id);
+  });
+
+  it('rejects conflict membership drift, dangling conflict ids, provenance drift and multiline titles', () => {
+    const { store, current, prior, conflict } = seedStore();
+    store.memories.set(current.id, {
+      ...current,
+      title: 'Synthetic current version\n## memory injected',
+    });
+    const pkg = buildPortablePackage({
+      workspaceId,
+      projectId: memoryOsProjectId,
+      exportedAt: '2026-12-28T13:00:00.000Z',
+      memories: [...store.memories.values()],
+      sourceEvents: [...store.events.values()],
+      conflicts: [...store.memoryConflicts.values()],
+    });
+    const files = serializePortablePackage(pkg);
+    expect(
+      restorePortablePackage({
+        projectId: memoryOsProjectId,
+        markdown: files.markdown,
+        json: files.json,
+      }).memories.map((memory) => memory.id),
+    ).toContain(current.id);
+
+    expect(() =>
+      restorePortablePackage({
+        projectId: memoryOsProjectId,
+        markdown: files.markdown.replace(
+          `- memoryIds: ${conflict.memoryIds.join(',')}`,
+          `- memoryIds: ${current.id},${current.id}`,
+        ),
+        json: files.json,
+      }),
+    ).toThrow('portable package conflict memory ids mismatch');
+
+    const dangling = {
+      ...pkg,
+      conflicts: [
+        {
+          ...conflict,
+          memoryIds: [prior.id, '66666666-6666-4666-8666-666666666601'] as [string, string],
+        },
+      ],
+    };
+    expect(() =>
+      restorePortablePackage({
+        projectId: memoryOsProjectId,
+        markdown: serializePortablePackage(dangling).markdown,
+        json: JSON.stringify(dangling),
+      }),
+    ).toThrow('portable package conflict memory missing');
+
+    const driftedProvenance = {
+      ...pkg,
+      memories: pkg.memories.map((memory) =>
+        memory.id === current.id
+          ? {
+              ...memory,
+              metadata: {
+                ...memory.metadata,
+                provenance: {
+                  origin: 'manual.decision',
+                  sourceEventId: '77777777-7777-4777-8777-777777777701',
+                },
+              },
+            }
+          : memory,
+      ),
+    };
+    expect(() =>
+      restorePortablePackage({
+        projectId: memoryOsProjectId,
+        markdown: files.markdown,
+        json: JSON.stringify(driftedProvenance),
+      }),
+    ).toThrow('portable package provenance source mismatch');
+  });
 });

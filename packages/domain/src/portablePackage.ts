@@ -64,7 +64,7 @@ function assertProjectScoped(
     }
   }
   for (const event of sourceEvents) {
-    if (event.projectId !== projectId) {
+    if (event.projectId !== null && event.projectId !== projectId) {
       throw new Error('portable package source event project mismatch');
     }
   }
@@ -95,7 +95,11 @@ export function buildPortablePackage(input: {
       .filter((value): value is string => Boolean(value)),
   );
   const sourceEvents = (input.sourceEvents ?? [])
-    .filter((event) => event.projectId === projectId && sourceEventIds.has(event.id))
+    .filter(
+      (event) =>
+        (event.projectId === projectId || event.projectId === null) &&
+        sourceEventIds.has(event.id),
+    )
     .map((event) => structuredClone(event))
     .sort((left, right) => left.id.localeCompare(right.id));
   const conflicts = (input.conflicts ?? [])
@@ -136,7 +140,7 @@ export function renderPortableMarkdown(pkg: PortablePackageJson): string {
     lines.push(`- status: ${memory.status}`);
     lines.push(`- supersededBy: ${memory.supersededBy ?? ''}`);
     lines.push(`- provenanceOrigin: ${String(provenance.origin ?? '')}`);
-    lines.push(`- title: ${memory.title}`);
+    lines.push(`- title: ${memory.title.replace(/\s+/g, ' ').trim()}`);
     lines.push('');
   }
   for (const conflict of pkg.conflicts) {
@@ -203,6 +207,10 @@ export function decryptPortableJson(
   ]).toString('utf8');
 }
 
+function normalizeMarkdown(markdown: string): string {
+  return markdown.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+}
+
 function markdownIds(markdown: string, heading: 'memory' | 'conflict'): string[] {
   const pattern = heading === 'memory'
     ? /^## memory (\S+)$/gm
@@ -210,9 +218,23 @@ function markdownIds(markdown: string, heading: 'memory' | 'conflict'): string[]
   return [...markdown.matchAll(pattern)].map((match) => match[1] ?? '');
 }
 
-function markdownField(markdown: string, memoryId: string, field: string): string {
-  const block = markdown.split(`## memory ${memoryId}\n`)[1]?.split('\n## ')[0] ?? '';
-  const match = block.match(new RegExp(`^- ${field}: (.*)$`, 'm'));
+function markdownBlock(
+  markdown: string,
+  heading: 'memory' | 'conflict',
+  id: string,
+): string {
+  return markdown.split(`## ${heading} ${id}\n`)[1]?.split('\n## ')[0] ?? '';
+}
+
+function markdownField(
+  markdown: string,
+  heading: 'memory' | 'conflict',
+  id: string,
+  field: string,
+): string {
+  const match = markdownBlock(markdown, heading, id).match(
+    new RegExp(`^- ${field}: (.*)$`, 'm'),
+  );
   return match?.[1] ?? '';
 }
 
@@ -222,6 +244,7 @@ export function restorePortablePackage(input: {
   json: string;
 }): RestoredPortablePackage {
   const projectId = requireExplicitProject(input.projectId);
+  const markdown = normalizeMarkdown(input.markdown);
   const parsed = JSON.parse(input.json) as PortablePackageJson;
   if (parsed.format !== PORTABLE_PACKAGE_FORMAT) {
     throw new Error('portable package format mismatch');
@@ -237,36 +260,54 @@ export function restorePortablePackage(input: {
   );
 
   const jsonMemoryIds = parsed.memories.map((memory) => memory.id);
-  const markdownMemoryIds = markdownIds(input.markdown, 'memory');
+  const markdownMemoryIds = markdownIds(markdown, 'memory');
   if (jsonMemoryIds.join('\n') !== markdownMemoryIds.join('\n')) {
     throw new Error('portable package markdown memory ids do not match json');
   }
   const jsonConflictIds = parsed.conflicts.map((conflict) => conflict.id);
-  const markdownConflictIds = markdownIds(input.markdown, 'conflict');
+  const markdownConflictIds = markdownIds(markdown, 'conflict');
   if (jsonConflictIds.join('\n') !== markdownConflictIds.join('\n')) {
     throw new Error('portable package markdown conflict ids do not match json');
   }
 
+  const memoryIds = new Set(jsonMemoryIds);
+  const sourceEventIds = new Set(parsed.sourceEvents.map((event) => event.id));
   for (const memory of parsed.memories) {
-    if (markdownField(input.markdown, memory.id, 'sourceEventId') !== (memory.sourceEventId ?? '')) {
+    if (markdownField(markdown, 'memory', memory.id, 'sourceEventId') !== (memory.sourceEventId ?? '')) {
       throw new Error('portable package source event id mismatch');
     }
-    if (markdownField(input.markdown, memory.id, 'projectId') !== (memory.projectId ?? '')) {
+    if (markdownField(markdown, 'memory', memory.id, 'projectId') !== (memory.projectId ?? '')) {
       throw new Error('portable package markdown project mismatch');
     }
-    if (markdownField(input.markdown, memory.id, 'supersededBy') !== (memory.supersededBy ?? '')) {
+    if (markdownField(markdown, 'memory', memory.id, 'supersededBy') !== (memory.supersededBy ?? '')) {
       throw new Error('portable package conflicting version mismatch');
     }
     const provenance = provenanceOf(memory);
-    if (markdownField(input.markdown, memory.id, 'provenanceOrigin') !== String(provenance.origin ?? '')) {
+    if (markdownField(markdown, 'memory', memory.id, 'provenanceOrigin') !== String(provenance.origin ?? '')) {
       throw new Error('portable package provenance mismatch');
+    }
+    if (memory.sourceEventId && !sourceEventIds.has(memory.sourceEventId)) {
+      throw new Error('portable package missing source event');
+    }
+    const provenanceSourceEventId = provenance.sourceEventId;
+    if (
+      typeof provenanceSourceEventId === 'string' &&
+      provenanceSourceEventId &&
+      provenanceSourceEventId !== memory.sourceEventId
+    ) {
+      throw new Error('portable package provenance source mismatch');
     }
   }
 
-  const sourceEventIds = new Set(parsed.sourceEvents.map((event) => event.id));
-  for (const memory of parsed.memories) {
-    if (memory.sourceEventId && !sourceEventIds.has(memory.sourceEventId)) {
-      throw new Error('portable package missing source event');
+  for (const conflict of parsed.conflicts) {
+    if (
+      markdownField(markdown, 'conflict', conflict.id, 'memoryIds') !==
+      conflict.memoryIds.join(',')
+    ) {
+      throw new Error('portable package conflict memory ids mismatch');
+    }
+    if (conflict.memoryIds.some((memoryId) => !memoryIds.has(memoryId))) {
+      throw new Error('portable package conflict memory missing');
     }
   }
 
