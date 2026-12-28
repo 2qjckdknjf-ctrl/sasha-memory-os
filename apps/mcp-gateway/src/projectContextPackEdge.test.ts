@@ -863,6 +863,15 @@ describe("project context freshness timestamp bounds", () => {
       expect(() => buildProjectContextPack(raw, options)).toThrow(`${name} timestamp is in the future`);
       expect(() => buildEdgeProjectContextPack(raw, options)).toThrow(`${name} timestamp is in the future`);
     });
+    it(`normalizes padded ${name} timestamps before future checks in both builders`, () => {
+      const paddedFuture = { ...base, ...source(" 2026-12-28T07:46:00.001Z ") };
+      expect(() => buildProjectContextPack(paddedFuture, options)).toThrow(`${name} timestamp is in the future`);
+      expect(() => buildEdgeProjectContextPack(paddedFuture, options)).toThrow(`${name} timestamp is in the future`);
+      const paddedNow = { ...base, ...source(" 2026-12-28T07:46:00.000Z ") };
+      const shared = buildProjectContextPack(paddedNow, options);
+      expect(shared.sourceFreshness.status).toBe("fresh");
+      expect(buildEdgeProjectContextPack(paddedNow, options)).toEqual(shared);
+    });
     it(`preserves the exact-now and stale ${name} boundaries in both builders`, () => {
       for (const [timestamp, expected] of [["2026-12-28T07:46:00.000Z", "fresh"], ["2026-12-26T07:46:00.000Z", "stale"]] as const) {
         const raw = { ...base, ...source(timestamp) };

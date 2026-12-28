@@ -147,7 +147,7 @@ function sameProject(left: string, right: string): boolean {
 }
 
 function dateMs(value: unknown): number | null {
-  const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+  const parsed = typeof value === 'string' ? Date.parse(value.trim()) : Number.NaN;
   return Number.isNaN(parsed) ? null : parsed;
 }
 
