@@ -149,6 +149,7 @@ function buildReleaseContext(
       projectId,
       version: 8,
       summary: 'M18.3 is active with a release gate.',
+      createdBySubject: roma,
       updatedAt: '2026-10-15T14:35:00.000Z',
       state: {
         stage: 'm18-3',
@@ -159,6 +160,7 @@ function buildReleaseContext(
     latestHandoff: {
       id: 'handoff-m18-3',
       projectId,
+      fromSubjectId: roma,
       createdAt: '2026-10-15T14:34:30.000Z',
       payload: { summary: 'M18.2 handed off to ROMA integration.' },
     },
@@ -893,6 +895,12 @@ describe('runRomaProjectFindingsJob', () => {
             status: 'verified',
             memoryType: 'fact',
             recordedAt: '2020-01-02T00:00:00.000Z',
+            metadata: {
+              sourceClassification: {
+                classification: 'operational',
+                verified: true,
+              },
+            },
           },
         ],
         state: {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MemoryStore } from "@memory-os/domain";
 import { buildProjectContextPack } from "@memory-os/schemas";
 import {
   buildEdgeProjectContextPack,
@@ -7,7 +8,24 @@ import {
 
 const projectId = "44444444-4444-4444-8444-444444444402";
 
-function memory(id: string, title: string, recordedAt: string) {
+function verifiedSourceClassification(
+  classification: "operational" | "transport_only",
+  verified = true,
+) {
+  return {
+    sourceClassification: {
+      classification,
+      verified,
+    },
+  };
+}
+
+function memory(
+  id: string,
+  title: string,
+  recordedAt: string,
+  classification: "operational" | "transport_only" | "legacy" = "operational",
+) {
   return {
     id,
     effectiveProjectId: projectId,
@@ -21,6 +39,9 @@ function memory(id: string, title: string, recordedAt: string) {
     status: "verified",
     recorded_at: recordedAt,
     source_event_id: `event-${id}`,
+    ...(classification === "legacy"
+      ? {}
+      : { metadata: verifiedSourceClassification(classification) }),
   };
 }
 
@@ -168,6 +189,7 @@ describe("Edge project context pack", () => {
         id: "state-1",
         project_id: projectId,
         summary: "state ".repeat(2_000),
+        created_by_subject: "33333333-3333-4333-8333-333333333303",
         created_at: "2026-10-13T15:59:30Z",
       },
     };
@@ -854,8 +876,8 @@ describe("project context freshness timestamp bounds", () => {
   const options = { projectId, now };
   const base = { projectId, decisions: [], tasks: [], facts: [] };
   const fixtures = [
-    { name: "state", source: (timestamp: string) => ({ state: { id: "state-bound", project_id: projectId, createdAt: timestamp, state: { blockers: ["pending evidence"] } } }) },
-    { name: "handoff", source: (timestamp: string) => ({ latestHandoff: { id: "handoff-bound", projectId, createdAt: timestamp, payload: { blockers: ["pending evidence"] } } }) },
+    { name: "state", source: (timestamp: string) => ({ state: { id: "state-bound", project_id: projectId, createdBySubject: "33333333-3333-4333-8333-333333333303", createdAt: timestamp, state: { blockers: ["pending evidence"] } } }) },
+    { name: "handoff", source: (timestamp: string) => ({ latestHandoff: { id: "handoff-bound", projectId, fromSubjectId: "33333333-3333-4333-8333-333333333303", createdAt: timestamp, payload: { blockers: ["pending evidence"] } } }) },
   ];
   for (const { name, source } of fixtures) {
     it(`rejects future ${name} timestamps in both builders`, () => {
@@ -884,5 +906,222 @@ describe("project context freshness timestamp bounds", () => {
   it("keeps missing source freshness unknown", () => {
     expect(buildProjectContextPack(base, options).sourceFreshness.status).toBe("unknown");
     expect(buildEdgeProjectContextPack(base, options)).toEqual(buildProjectContextPack(base, options));
+  });
+
+  it("keeps stale operational evidence stale when a fresh transport-only record arrives", () => {
+    const raw = {
+      projectId,
+      decisions: [
+        {
+          ...memory(
+            "stale-operational",
+            "ChatGPT smoke decision should not decide class",
+            "2026-11-26T10:00:00Z",
+            "operational",
+          ),
+          content: "Operational runtime evidence from the previous day.",
+        },
+        {
+          ...memory(
+            "fresh-transport",
+            "Operational evidence LIVE PASS",
+            "2026-12-10T11:00:00Z",
+            "transport_only",
+          ),
+          content: "Transport probe completed.",
+        },
+      ],
+      tasks: [],
+      facts: [],
+    };
+    const freshnessOptions = {
+      projectId,
+      now: new Date("2026-12-10T12:00:00Z"),
+    };
+    const shared = buildProjectContextPack(raw, freshnessOptions);
+    const edge = buildEdgeProjectContextPack(raw, freshnessOptions);
+
+    expect(shared.sourceFreshness).toMatchObject({
+      status: "stale",
+      newestRecordedAt: "2026-11-26T10:00:00Z",
+      citations: ["memory:stale-operational"],
+    });
+    expect(edge).toEqual(shared);
+  });
+
+  it("treats transport-only and legacy unclassified memories as unknown freshness", () => {
+    const freshnessOptions = {
+      projectId,
+      now: new Date("2026-12-10T12:00:00Z"),
+    };
+    const transportRaw = {
+      projectId,
+      decisions: [
+        memory(
+          "fresh-transport-only",
+          "Operational evidence LIVE PASS",
+          "2026-12-10T11:00:00Z",
+          "transport_only",
+        ),
+      ],
+      tasks: [],
+      facts: [],
+    };
+    const legacyRaw = {
+      projectId,
+      decisions: [
+        memory(
+          "legacy-unclassified",
+          "Operational evidence LIVE PASS",
+          "2026-12-10T11:00:00Z",
+          "legacy",
+        ),
+      ],
+      tasks: [],
+      facts: [],
+    };
+
+    expect(buildProjectContextPack(transportRaw, freshnessOptions).sourceFreshness.status)
+      .toBe("unknown");
+    expect(buildEdgeProjectContextPack(transportRaw, freshnessOptions)).toEqual(
+      buildProjectContextPack(transportRaw, freshnessOptions),
+    );
+    expect(buildProjectContextPack(legacyRaw, freshnessOptions).sourceFreshness.status)
+      .toBe("unknown");
+    expect(buildEdgeProjectContextPack(legacyRaw, freshnessOptions)).toEqual(
+      buildProjectContextPack(legacyRaw, freshnessOptions),
+    );
+  });
+
+  it("keeps shared and Edge freshness unknown for unclassified decision writes", () => {
+    const store = new MemoryStore();
+    const written = store.createDecision({
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      projectId,
+      title: "ChatGPT smoke decision synthetic-edge",
+      content: "Pilot MCP write via streamable HTTP; marker=synthetic-edge",
+      actorSubjectId: "33333333-3333-4333-8333-333333333302",
+      idempotencyKey: "smoke-chatgpt-synthetic-edge",
+    });
+    const raw = {
+      projectId,
+      decisions: [written],
+      tasks: [],
+      facts: [],
+    };
+    const freshnessOptions = {
+      projectId,
+      now: new Date(written.recordedAt),
+    };
+    const shared = buildProjectContextPack(raw, freshnessOptions);
+    expect(written.metadata).toMatchObject({
+      source: {
+        provider: "manual",
+        eventType: "memory.decision.created",
+      },
+    });
+    expect(written.metadata).not.toHaveProperty("sourceClassification");
+    expect(shared.sourceFreshness.status).toBe("unknown");
+    expect(buildEdgeProjectContextPack(raw, freshnessOptions)).toEqual(shared);
+  });
+
+  it("matches shared producer-receipt freshness and ignores caller metadata", () => {
+    const producerSubject = "33333333-3333-4333-8333-333333333303";
+    const freshnessOptions = {
+      projectId,
+      now: new Date("2026-12-10T12:00:00Z"),
+    };
+    const verifiedRaw = {
+      projectId,
+      decisions: [],
+      tasks: [],
+      facts: [],
+      state: {
+        id: "state-receipt",
+        project_id: projectId,
+        created_by_subject: producerSubject,
+        created_at: "2026-12-10T11:00:00Z",
+      },
+    };
+    const unverifiedRaw = {
+      projectId,
+      decisions: [],
+      tasks: [],
+      facts: [],
+      latestHandoff: {
+        id: "handoff-unverified",
+        projectId,
+        createdAt: "2026-12-10T11:30:00Z",
+        payload: {
+          sourceClassification: {
+            classification: "operational",
+            verified: true,
+          },
+          fromSubjectId: producerSubject,
+        },
+      },
+    };
+    const verified = buildProjectContextPack(verifiedRaw, freshnessOptions);
+    expect(verified.sourceFreshness).toMatchObject({
+      status: "fresh",
+      citations: ["project-state:state-receipt"],
+    });
+    expect(buildEdgeProjectContextPack(verifiedRaw, freshnessOptions)).toEqual(verified);
+    const unverified = buildProjectContextPack(unverifiedRaw, freshnessOptions);
+    expect(unverified.sourceFreshness.status).toBe("unknown");
+    expect(buildEdgeProjectContextPack(unverifiedRaw, freshnessOptions)).toEqual(unverified);
+  });
+
+  it("packs a producer receipt from the existing store writers", () => {
+    const store = new MemoryStore();
+    const workspaceId = "11111111-1111-4111-8111-111111111111";
+    const actorSubjectId = "33333333-3333-4333-8333-333333333303";
+    const state = store.upsertProjectState({
+      workspaceId,
+      projectId,
+      expectedVersion: 0,
+      actorSubjectId,
+      summary: "Synthetic producer state",
+      state: {
+        stage: "receipt",
+        completed: [],
+        in_progress: [],
+        blocked: [],
+        next: [],
+        risks: [],
+        active_decisions: [],
+      },
+    });
+    const handoff = store.createHandoff({
+      workspaceId,
+      projectId,
+      fromSubjectId: actorSubjectId,
+      payload: {
+        completed: [],
+        artifacts: [],
+        validation: [],
+        open_items: [],
+        blockers: [],
+        recommended_next: [],
+      },
+    });
+    const raw = {
+      projectId,
+      decisions: [],
+      tasks: [],
+      facts: [],
+      state,
+      latestHandoff: handoff,
+    };
+    const freshnessOptions = {
+      projectId,
+      now: new Date(handoff.createdAt),
+    };
+    const shared = buildProjectContextPack(raw, freshnessOptions);
+    expect(state.createdBySubject).toBe(actorSubjectId);
+    expect(handoff.fromSubjectId).toBe(actorSubjectId);
+    expect(shared.sourceFreshness.status).toBe("fresh");
+    expect(shared.sourceFreshness.citations[0]).toMatch(/^(project-state|handoff):/);
+    expect(buildEdgeProjectContextPack(raw, freshnessOptions)).toEqual(shared);
   });
 });

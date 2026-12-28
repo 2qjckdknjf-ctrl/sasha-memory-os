@@ -6,12 +6,26 @@ import {
 
 const projectId = '44444444-4444-4444-8444-444444444402';
 
+function verifiedSourceClassification(
+  classification: 'operational' | 'transport_only',
+  verified = true,
+) {
+  return {
+    sourceClassification: {
+      classification,
+      verified,
+    },
+  };
+}
+
 function decision(input: {
   id: string;
   title: string;
   content: string;
   recordedAt: string;
   project?: string;
+  classification?: 'operational' | 'transport_only' | 'legacy';
+  verified?: boolean;
 }) {
   return {
     id: input.id,
@@ -21,6 +35,14 @@ function decision(input: {
     project_id: input.project ?? projectId,
     recorded_at: input.recordedAt,
     source_event_id: `event-${input.id}`,
+    ...(input.classification === 'legacy'
+      ? {}
+      : {
+          metadata: verifiedSourceClassification(
+            input.classification ?? 'operational',
+            input.verified ?? true,
+          ),
+        }),
   };
 }
 
@@ -159,6 +181,7 @@ describe('M18.2 project context pack', () => {
           id: 'state-1',
           project_id: projectId,
           summary: 'state '.repeat(2_000),
+          createdBySubject: '33333333-3333-4333-8333-333333333303',
           createdAt: '2026-10-13T15:59:30.000Z',
           state: {
             risks: ['contested source remains unresolved'],
@@ -458,6 +481,194 @@ describe('M18.2 project context pack', () => {
     );
     expect(pack.sourceFreshness.citations).toEqual(['memory:accepted-runtime']);
     expect(pack.sourceFreshness.status).toBe('stale');
+  });
+
+  it('keeps stale operational evidence stale when a fresh transport-only record arrives', () => {
+    const now = new Date('2026-12-10T12:00:00.000Z');
+    const pack = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'stale-operational',
+            title: 'ChatGPT smoke decision should not decide class',
+            content: 'Operational runtime evidence from the previous day.',
+            recordedAt: '2026-11-26T10:00:00.000Z',
+            classification: 'operational',
+          }),
+          decision({
+            id: 'fresh-transport',
+            title: 'Operational evidence LIVE PASS',
+            content: 'Transport probe completed.',
+            recordedAt: '2026-12-10T11:00:00.000Z',
+            classification: 'transport_only',
+          }),
+        ],
+      },
+      { projectId, now },
+    );
+
+    expect(pack.sourceFreshness).toMatchObject({
+      status: 'stale',
+      newestRecordedAt: '2026-11-26T10:00:00.000Z',
+      citations: ['memory:stale-operational'],
+    });
+  });
+
+  it('treats transport-only, unverified, and legacy unclassified memories as unknown freshness', () => {
+    const now = new Date('2026-12-10T12:00:00.000Z');
+    const transportOnly = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'fresh-transport-only',
+            title: 'Operational evidence LIVE PASS',
+            content: 'Transport probe completed.',
+            recordedAt: '2026-12-10T11:00:00.000Z',
+            classification: 'transport_only',
+          }),
+        ],
+      },
+      { projectId, now },
+    );
+    expect(transportOnly.sourceFreshness).toMatchObject({
+      status: 'unknown',
+      newestRecordedAt: null,
+    });
+
+    const unverified = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'unverified-operational',
+            title: 'Operational evidence LIVE PASS',
+            content: 'Looks operational but classification is unverified.',
+            recordedAt: '2026-12-10T11:00:00.000Z',
+            classification: 'operational',
+            verified: false,
+          }),
+        ],
+      },
+      { projectId, now },
+    );
+    expect(unverified.sourceFreshness.status).toBe('unknown');
+
+    const legacy = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'legacy-unclassified',
+            title: 'Operational evidence LIVE PASS',
+            content: 'Legacy row without server-owned classification.',
+            recordedAt: '2026-12-10T11:00:00.000Z',
+            classification: 'legacy',
+          }),
+        ],
+      },
+      { projectId, now },
+    );
+    expect(legacy.sourceFreshness.status).toBe('unknown');
+  });
+
+  it('treats a verified producer receipt as operational freshness and ignores caller metadata', () => {
+    const now = new Date('2026-12-10T12:00:00.000Z');
+    const producerSubject = '33333333-3333-4333-8333-333333333303';
+    const verifiedState = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [],
+        tasks: [],
+        facts: [],
+        state: {
+          id: 'state-receipt',
+          project_id: projectId,
+          created_by_subject: producerSubject,
+          created_at: '2026-12-10T11:00:00.000Z',
+          state: {
+            sourceClassification: {
+              classification: 'transport_only',
+              verified: true,
+            },
+          },
+        },
+      },
+      { projectId, now },
+    );
+    expect(verifiedState.sourceFreshness).toMatchObject({
+      status: 'fresh',
+      citations: ['project-state:state-receipt'],
+    });
+
+    const verifiedHandoff = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [],
+        tasks: [],
+        facts: [],
+        latestHandoff: {
+          id: 'handoff-receipt',
+          project_id: projectId,
+          from_subject_id: producerSubject,
+          created_at: '2026-12-10T11:00:00.000Z',
+          payload: {
+            sourceClassification: {
+              classification: 'operational',
+              verified: true,
+            },
+          },
+        },
+      },
+      { projectId, now },
+    );
+    expect(verifiedHandoff.sourceFreshness).toMatchObject({
+      status: 'fresh',
+      citations: ['handoff:handoff-receipt'],
+    });
+
+    const callerClaim = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [],
+        tasks: [],
+        facts: [],
+        state: {
+          id: 'state-unverified',
+          project_id: projectId,
+          created_at: '2026-12-10T11:00:00.000Z',
+          createdBySubject: '',
+          verified: true,
+          sourceClassification: {
+            classification: 'operational',
+            verified: true,
+          },
+          state: {
+            sourceClassification: {
+              classification: 'operational',
+              verified: true,
+            },
+          },
+        },
+        latestHandoff: {
+          id: 'handoff-unverified',
+          project_id: projectId,
+          created_at: '2026-12-10T11:30:00.000Z',
+          verified: true,
+          payload: {
+            sourceClassification: {
+              classification: 'operational',
+              verified: true,
+            },
+            fromSubjectId: producerSubject,
+          },
+        },
+      },
+      { projectId, now },
+    );
+    expect(callerClaim.sourceFreshness.status).toBe('unknown');
+    expect(callerClaim.sourceFreshness.citations).toEqual([]);
   });
 
   it('matches milestone markers only at M-digit token boundaries', () => {

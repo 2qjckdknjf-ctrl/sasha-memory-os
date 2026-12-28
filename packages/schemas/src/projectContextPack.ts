@@ -383,16 +383,54 @@ function isFutureRecord(recordedAt: string | null, now: Date): boolean {
   return recordedMs !== null && recordedMs > now.getTime();
 }
 
+function verifiedMemorySourceClass(
+  memory: JsonRecord,
+): 'operational' | 'transport_only' | 'unknown' {
+  const metadata = objectOf(memory.metadata);
+  const raw = metadata.sourceClassification ?? metadata.source_classification;
+  const record = objectOf(raw);
+  if (record.verified !== true) return 'unknown';
+  const classification = stringOf(record.classification ?? record.class);
+  if (classification === 'operational') return 'operational';
+  if (classification === 'transport_only') return 'transport_only';
+  return 'unknown';
+}
+
 function isRuntimeFreshnessSource(
   memory: JsonRecord,
   now: Date,
 ): boolean {
   return (
+    verifiedMemorySourceClass(memory) === 'operational' &&
     !isPlanningOrNegatedMilestone(
       stringOf(memory.title),
       stringOf(memory.content),
-    ) && !isFutureRecord(memoryRecordedAt(memory), now)
+    ) &&
+    !isFutureRecord(memoryRecordedAt(memory), now)
   );
+}
+
+function projectStateRecordedAt(stateRow: JsonRecord): string {
+  return stringOf(
+    stateRow.updatedAt ??
+      stateRow.updated_at ??
+      stateRow.createdAt ??
+      stateRow.created_at,
+  );
+}
+
+function verifiedOperationalSourceReceipt(
+  kind: 'project_state' | 'handoff',
+  row: JsonRecord,
+): boolean {
+  const sourceId = stringOf(row.id);
+  const recordedAt = kind === 'project_state'
+    ? projectStateRecordedAt(row)
+    : stringOf(row.createdAt ?? row.created_at);
+  const producer = kind === 'project_state'
+    ? stringOf(row.createdBySubject ?? row.created_by_subject)
+    : stringOf(row.fromSubjectId ?? row.from_subject_id);
+  return Boolean(sourceId && recordedAt && producer);
 }
 
 function isAcceptedRuntimeMilestone(memory: JsonRecord, now: Date): boolean {
@@ -886,10 +924,18 @@ export function buildProjectContextPack(
   const newestMemoryCitation = newestSource
     ? citationForMemory(newestSource, projectId)
     : null;
+  const stateFreshnessCitation =
+    stateCitation && verifiedOperationalSourceReceipt('project_state', stateRow)
+      ? stateCitation
+      : null;
+  const handoffFreshnessCitation =
+    handoffCitation && verifiedOperationalSourceReceipt('handoff', handoffRow)
+      ? handoffCitation
+      : null;
   const freshnessCitation = [
     newestMemoryCitation,
-    stateCitation,
-    handoffCitation,
+    stateFreshnessCitation,
+    handoffFreshnessCitation,
   ]
     .filter((value): value is ProjectContextCitation => Boolean(value))
     .sort(

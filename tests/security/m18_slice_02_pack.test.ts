@@ -47,6 +47,40 @@ describe('M18.2 project context pack', () => {
     expect(aclMigration).toContain("'project_state',");
     expect(aclMigration).toContain("'handoff',");
     expect(aclMigration.match(/app\.has_acl\(/g)?.length).toBeGreaterThanOrEqual(6);
+    expect(aclMigration).toContain('to_jsonb(m)');
+    const sharedPack = repoFile('packages/schemas/src/projectContextPack.ts');
+    const edgePack = repoFile('supabase/functions/memory-mcp/projectContextPack.ts');
+    expect(sharedPack).toContain('sourceClassification');
+    expect(sharedPack).toContain('record.verified !== true');
+    expect(sharedPack).toContain("verifiedMemorySourceClass(memory) === 'operational'");
+    expect(edgePack).toContain('sourceClassification');
+    expect(edgePack).toContain('record.verified !== true');
+    expect(edgePack).toContain('verifiedMemorySourceClass(memory) === "operational"');
+    const decisionWrite = repoFile('supabase/migrations/20260811130000_api_rpcs.sql');
+    const smoke = repoFile('scripts/smoke-mcp-chatgpt.sh');
+    const decisionSchema = repoFile('packages/schemas/src/memory.ts');
+    expect(decisionWrite).toContain("'manual', 'memory.decision.created'");
+    expect(decisionWrite).not.toContain('sourceClassification');
+    expect(decisionWrite).not.toContain('p_source_classification');
+    expect(smoke).toContain('"memory.store_decision"');
+    expect(decisionSchema).not.toContain('sourceClassification');
+    const stateWrite = repoFile(
+      'supabase/migrations/20260811131000_api_upsert_project_state.sql',
+    );
+    const handoffWrite = repoFile(
+      'supabase/migrations/20260819143000_control_center_backend_gaps.sql',
+    );
+    expect(stateWrite).toContain('created_by_subject');
+    expect(stateWrite).toContain('p_subject_id');
+    expect(stateWrite).not.toContain('sourceClassification');
+    expect(handoffWrite).toContain('from_subject_id, to_subject_id, payload');
+    expect(handoffWrite).toContain('p_subject_id, p_to_subject_id, p_payload');
+    expect(sharedPack).toContain('createdBySubject ?? row.created_by_subject');
+    expect(sharedPack).toContain('fromSubjectId ?? row.from_subject_id');
+    expect(edgePack).toContain('createdBySubject ?? row.created_by_subject');
+    expect(edgePack).toContain('fromSubjectId ?? row.from_subject_id');
+    expect(decisionSchema).toContain('export const upsertProjectStateSchema');
+    expect(decisionSchema).not.toContain('sourceClassification');
     expect(ephemeral).toContain('m18_slice_02_context_acl_cases.sql');
     expect(current).toMatchObject({
       completedThrough: 'M20.4',
