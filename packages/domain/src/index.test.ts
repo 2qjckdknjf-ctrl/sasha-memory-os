@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertNonEmptyWorkspaceId,
   filterCurrentMemories,
+  MemoryStore,
   nextProjectStateVersion,
   packageName,
   sensitivityRank,
@@ -35,6 +36,58 @@ describe('domain', () => {
       'verified',
       'active',
     ]);
+  });
+
+  it('records the same trusted source origin for ordinary and smoke-shaped decisions', () => {
+    const store = new MemoryStore();
+    const workspaceId = '11111111-1111-4111-8111-111111111111';
+    const projectId = '44444444-4444-4444-8444-444444444402';
+    const actorSubjectId = '33333333-3333-4333-8333-333333333303';
+    const ordinary = store.createDecision({
+      workspaceId,
+      projectId,
+      title: 'Ordinary operational decision',
+      content: 'Synthetic ordinary write.',
+      actorSubjectId,
+      idempotencyKey: 'ordinary-decision-1',
+    });
+    const smokeShaped = store.createDecision({
+      workspaceId,
+      projectId,
+      title: 'ChatGPT smoke decision synthetic-key',
+      content: 'Pilot MCP write via streamable HTTP; marker=synthetic-key',
+      actorSubjectId,
+      idempotencyKey: 'smoke-chatgpt-synthetic-key',
+    });
+    const retry = store.createDecision({
+      workspaceId,
+      projectId,
+      title: 'Ordinary operational decision',
+      content: 'Synthetic ordinary write.',
+      actorSubjectId,
+      idempotencyKey: 'ordinary-decision-1',
+    });
+
+    expect(ordinary.metadata).toMatchObject({
+      source: {
+        provider: 'manual',
+        eventType: 'memory.decision.created',
+      },
+      provenance: { origin: 'manual.decision' },
+    });
+    expect(smokeShaped.metadata).toMatchObject({
+      source: {
+        provider: 'manual',
+        eventType: 'memory.decision.created',
+      },
+      provenance: { origin: 'manual.decision' },
+    });
+    expect(ordinary.metadata).not.toHaveProperty('sourceClassification');
+    expect(smokeShaped.metadata).not.toHaveProperty('sourceClassification');
+    expect(ordinary.status).toBe('verified');
+    expect(smokeShaped.status).toBe('verified');
+    expect(retry.id).toBe(ordinary.id);
+    expect(retry.metadata).toEqual(ordinary.metadata);
   });
 
   it('enforces optimistic project state versioning', () => {

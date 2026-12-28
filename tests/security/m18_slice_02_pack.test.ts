@@ -56,6 +56,14 @@ describe('M18.2 project context pack', () => {
     expect(edgePack).toContain('sourceClassification');
     expect(edgePack).toContain('record.verified !== true');
     expect(edgePack).toContain('verifiedMemorySourceClass(memory) === "operational"');
+    const decisionWrite = repoFile('supabase/migrations/20260811130000_api_rpcs.sql');
+    const smoke = repoFile('scripts/smoke-mcp-chatgpt.sh');
+    const decisionSchema = repoFile('packages/schemas/src/memory.ts');
+    expect(decisionWrite).toContain("'manual', 'memory.decision.created'");
+    expect(decisionWrite).not.toContain('sourceClassification');
+    expect(decisionWrite).not.toContain('p_source_classification');
+    expect(smoke).toContain('"memory.store_decision"');
+    expect(decisionSchema).not.toContain('sourceClassification');
     expect(ephemeral).toContain('m18_slice_02_context_acl_cases.sql');
     expect(current).toMatchObject({
       completedThrough: 'M20.4',

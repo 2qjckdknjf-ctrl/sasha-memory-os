@@ -9,6 +9,7 @@ import {
   SEARCH_RANKING_VERSION,
   SEARCH_RANKING_WEIGHTS_VERSION,
 } from '@memory-os/retrieval';
+import { buildProjectContextPack } from '@memory-os/schemas';
 import { createApp } from './app.js';
 
 const projectId = '44444444-4444-4444-8444-444444444401';
@@ -1663,6 +1664,76 @@ describe('memory api demo slice', () => {
       { headers: { 'x-subject-id': cursor } },
     );
     expect(invalid.status).toBe(400);
+  });
+
+  it('keeps decision writes unclassified when callers try to self-assert verification', async () => {
+    const app = createApp({});
+    const write = await app.request('/v1/memories', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-subject-id': cursor,
+      },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: memoryOsProjectId,
+        title: 'ChatGPT smoke decision synthetic-api',
+        content: 'Pilot MCP write via streamable HTTP; marker=synthetic-api',
+        actor_subject_id: cursor,
+        idempotency_key: 'smoke-chatgpt-synthetic-api',
+        metadata: {
+          sourceClassification: {
+            classification: 'operational',
+            verified: true,
+          },
+        },
+        sourceClassification: {
+          classification: 'operational',
+          verified: true,
+        },
+      }),
+    });
+    expect(write.status).toBe(201);
+    const created = await write.json();
+    expect(created.metadata?.sourceClassification).toBeUndefined();
+    expect(created.metadata?.source).toMatchObject({
+      provider: 'manual',
+      eventType: 'memory.decision.created',
+    });
+
+    const retry = await app.request('/v1/memories', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-subject-id': cursor,
+      },
+      body: JSON.stringify({
+        workspace_id: workspaceId,
+        project_id: memoryOsProjectId,
+        title: 'ChatGPT smoke decision synthetic-api',
+        content: 'Pilot MCP write via streamable HTTP; marker=synthetic-api',
+        actor_subject_id: cursor,
+        idempotency_key: 'smoke-chatgpt-synthetic-api',
+      }),
+    });
+    expect(retry.status).toBe(201);
+    const retried = await retry.json();
+    expect(retried.id).toBe(created.id);
+    expect(retried.metadata).toEqual(created.metadata);
+
+    const pack = buildProjectContextPack(
+      {
+        projectId: memoryOsProjectId,
+        decisions: [created],
+        tasks: [],
+        facts: [],
+      },
+      {
+        projectId: memoryOsProjectId,
+        now: new Date(created.recordedAt ?? created.recorded_at),
+      },
+    );
+    expect(pack.sourceFreshness.status).toBe('unknown');
   });
 
   it('fails a project context pack closed when the source project does not match', async () => {

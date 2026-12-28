@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MemoryStore } from "@memory-os/domain";
 import { buildProjectContextPack } from "@memory-os/schemas";
 import {
   buildEdgeProjectContextPack,
@@ -989,5 +990,37 @@ describe("project context freshness timestamp bounds", () => {
     expect(buildEdgeProjectContextPack(legacyRaw, freshnessOptions)).toEqual(
       buildProjectContextPack(legacyRaw, freshnessOptions),
     );
+  });
+
+  it("keeps shared and Edge freshness unknown for unclassified decision writes", () => {
+    const store = new MemoryStore();
+    const written = store.createDecision({
+      workspaceId: "11111111-1111-4111-8111-111111111111",
+      projectId,
+      title: "ChatGPT smoke decision synthetic-edge",
+      content: "Pilot MCP write via streamable HTTP; marker=synthetic-edge",
+      actorSubjectId: "33333333-3333-4333-8333-333333333302",
+      idempotencyKey: "smoke-chatgpt-synthetic-edge",
+    });
+    const raw = {
+      projectId,
+      decisions: [written],
+      tasks: [],
+      facts: [],
+    };
+    const freshnessOptions = {
+      projectId,
+      now: new Date(written.recordedAt),
+    };
+    const shared = buildProjectContextPack(raw, freshnessOptions);
+    expect(written.metadata).toMatchObject({
+      source: {
+        provider: "manual",
+        eventType: "memory.decision.created",
+      },
+    });
+    expect(written.metadata).not.toHaveProperty("sourceClassification");
+    expect(shared.sourceFreshness.status).toBe("unknown");
+    expect(buildEdgeProjectContextPack(raw, freshnessOptions)).toEqual(shared);
   });
 });
