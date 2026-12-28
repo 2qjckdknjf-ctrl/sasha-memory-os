@@ -1455,6 +1455,45 @@ describe('mcp gateway alpha', () => {
     );
   });
 
+  it('shows operational freshness separately from transport smoke to authorized recipients', async () => {
+    const store = createSeededStore();
+    for (const [profile, actor, targetProjectId] of [
+      ['chatgpt', chatgpt, memoryOsProjectId],
+      ['cursor', cursor, memoryOsProjectId],
+      ['roma', roma, projectId],
+    ] as const) {
+      const mcp = createMcpHandlers({
+        store,
+        profile: profile === 'chatgpt' ? 'chatgpt' : 'full',
+      });
+      const context = (await mcp.call('context.project', {
+        workspace_id: workspaceId,
+        project_id: targetProjectId,
+        actor_subject_id: actor,
+      })) as {
+        sourceFreshness: {
+          status: string;
+        };
+        text: string;
+      };
+      expect(['fresh', 'stale', 'unknown']).toContain(
+        context.sourceFreshness.status,
+      );
+      expect(context.text).toContain(
+        `Freshness: ${context.sourceFreshness.status}; basis=operational_evidence; transport_smoke=not_evidence`,
+      );
+    }
+
+    const ownerMcp = createMcpHandlers({ store });
+    await expect(
+      ownerMcp.call('context.project', {
+        workspace_id: workspaceId,
+        project_id: projectId,
+        actor_subject_id: cursor,
+      }),
+    ).rejects.toThrow(/forbidden/i);
+  });
+
   it('accepts context.project by slug', async () => {
     const mcp = createMcpHandlers({ profile: 'chatgpt' });
     const result = (await mcp.call('context.project', {

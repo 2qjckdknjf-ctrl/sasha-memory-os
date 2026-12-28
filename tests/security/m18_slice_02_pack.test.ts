@@ -21,6 +21,7 @@ describe('M18.2 project context pack', () => {
         noDefaultProjectFallback: true,
         citationsRequiredForClaims: true,
         sourceFreshnessRequired: true,
+        operationalFreshnessIndependentOfTransportSmoke: true,
         modeAToolCount: 7,
       },
     });
@@ -35,6 +36,11 @@ describe('M18.2 project context pack', () => {
       'supabase/migrations/20261013164246_m18_project_context_source_acl.sql',
     );
     const ephemeral = repoFile('scripts/ci-ephemeral-shared-memory-smoke.sh');
+    const smoke = repoFile('scripts/smoke-mcp-chatgpt.sh');
+    const workflow = repoFile('.github/workflows/ci.yml');
+    const sharedPack = repoFile('packages/schemas/src/projectContextPack.ts');
+    const edgePack = repoFile('supabase/functions/memory-mcp/projectContextPack.ts');
+    const roma = repoFile('workers/roma-project-health/src/index.ts');
     const current = JSON.parse(repoFile('docs/engineering/CURRENT_STATE.json'));
 
     expect(api).toContain("'/v1/projects/:id/context-pack'");
@@ -44,6 +50,18 @@ describe('M18.2 project context pack', () => {
     expect(cursor).toContain('generatedAt: result.generatedAt ?? null');
     expect(cursor).toContain('canonicalDecisions: result.canonicalDecisions ?? []');
     expect(cursor).toContain('provenance: result.provenance ?? null');
+    expect(cursor).toContain('sourceFreshness: result.sourceFreshness ?? null');
+    expect(sharedPack).toContain('basis=operational_evidence; transport_smoke=not_evidence');
+    expect(edgePack).toContain('basis=operational_evidence; transport_smoke=not_evidence');
+    expect(roma).toContain(
+      'operational evidence; transport smoke is not evidence',
+    );
+    expect(smoke).toContain(
+      'transport_smoke=pass operational_freshness=not_established',
+    );
+    expect(workflow).toContain(
+      'm6_edge_smoke_kind=transport_only operational_freshness=not_established',
+    );
     expect(aclMigration).toContain("'project_state',");
     expect(aclMigration).toContain("'handoff',");
     expect(aclMigration.match(/app\.has_acl\(/g)?.length).toBeGreaterThanOrEqual(6);

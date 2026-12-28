@@ -847,4 +847,38 @@ describe("Edge project context pack", () => {
     expect(result.recentMerges).toHaveLength(3);
     expect(result).toEqual(buildProjectContextPack(raw, options));
   });
+
+  it("matches shared operational freshness when a transport smoke marker is present", () => {
+    const smokeMarker =
+      "m6_edge_smoke=pass smoke-mcp-chatgpt ok transport_smoke=pass";
+    const raw = {
+      projectId,
+      decisions: [
+        {
+          ...memory(
+            "stale-smoke-marker",
+            "Stale operational evidence",
+            "2026-11-26T10:00:00Z",
+          ),
+          content: `${smokeMarker}\nNext canonical slice: STALE_NEXT`,
+        },
+      ],
+      tasks: [],
+      facts: [],
+    };
+    const options = {
+      projectId,
+      now: new Date("2026-12-10T12:00:00Z"),
+    };
+    const result = buildEdgeProjectContextPack(raw, options);
+
+    expect(result.sourceFreshness).toMatchObject({
+      status: "stale",
+      newestRecordedAt: "2026-11-26T10:00:00Z",
+    });
+    expect(result.text).toContain(
+      "Freshness: stale; basis=operational_evidence; transport_smoke=not_evidence",
+    );
+    expect(result).toEqual(buildProjectContextPack(raw, options));
+  });
 });
