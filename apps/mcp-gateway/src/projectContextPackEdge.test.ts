@@ -189,6 +189,7 @@ describe("Edge project context pack", () => {
         id: "state-1",
         project_id: projectId,
         summary: "state ".repeat(2_000),
+        created_by_subject: "33333333-3333-4333-8333-333333333303",
         created_at: "2026-10-13T15:59:30Z",
       },
     };
@@ -875,8 +876,8 @@ describe("project context freshness timestamp bounds", () => {
   const options = { projectId, now };
   const base = { projectId, decisions: [], tasks: [], facts: [] };
   const fixtures = [
-    { name: "state", source: (timestamp: string) => ({ state: { id: "state-bound", project_id: projectId, createdAt: timestamp, state: { blockers: ["pending evidence"] } } }) },
-    { name: "handoff", source: (timestamp: string) => ({ latestHandoff: { id: "handoff-bound", projectId, createdAt: timestamp, payload: { blockers: ["pending evidence"] } } }) },
+    { name: "state", source: (timestamp: string) => ({ state: { id: "state-bound", project_id: projectId, createdBySubject: "33333333-3333-4333-8333-333333333303", createdAt: timestamp, state: { blockers: ["pending evidence"] } } }) },
+    { name: "handoff", source: (timestamp: string) => ({ latestHandoff: { id: "handoff-bound", projectId, fromSubjectId: "33333333-3333-4333-8333-333333333303", createdAt: timestamp, payload: { blockers: ["pending evidence"] } } }) },
   ];
   for (const { name, source } of fixtures) {
     it(`rejects future ${name} timestamps in both builders`, () => {
@@ -1021,6 +1022,106 @@ describe("project context freshness timestamp bounds", () => {
     });
     expect(written.metadata).not.toHaveProperty("sourceClassification");
     expect(shared.sourceFreshness.status).toBe("unknown");
+    expect(buildEdgeProjectContextPack(raw, freshnessOptions)).toEqual(shared);
+  });
+
+  it("matches shared producer-receipt freshness and ignores caller metadata", () => {
+    const producerSubject = "33333333-3333-4333-8333-333333333303";
+    const freshnessOptions = {
+      projectId,
+      now: new Date("2026-12-10T12:00:00Z"),
+    };
+    const verifiedRaw = {
+      projectId,
+      decisions: [],
+      tasks: [],
+      facts: [],
+      state: {
+        id: "state-receipt",
+        project_id: projectId,
+        created_by_subject: producerSubject,
+        created_at: "2026-12-10T11:00:00Z",
+      },
+    };
+    const unverifiedRaw = {
+      projectId,
+      decisions: [],
+      tasks: [],
+      facts: [],
+      latestHandoff: {
+        id: "handoff-unverified",
+        projectId,
+        createdAt: "2026-12-10T11:30:00Z",
+        payload: {
+          sourceClassification: {
+            classification: "operational",
+            verified: true,
+          },
+          fromSubjectId: producerSubject,
+        },
+      },
+    };
+    const verified = buildProjectContextPack(verifiedRaw, freshnessOptions);
+    expect(verified.sourceFreshness).toMatchObject({
+      status: "fresh",
+      citations: ["project-state:state-receipt"],
+    });
+    expect(buildEdgeProjectContextPack(verifiedRaw, freshnessOptions)).toEqual(verified);
+    const unverified = buildProjectContextPack(unverifiedRaw, freshnessOptions);
+    expect(unverified.sourceFreshness.status).toBe("unknown");
+    expect(buildEdgeProjectContextPack(unverifiedRaw, freshnessOptions)).toEqual(unverified);
+  });
+
+  it("packs a producer receipt from the existing store writers", () => {
+    const store = new MemoryStore();
+    const workspaceId = "11111111-1111-4111-8111-111111111111";
+    const actorSubjectId = "33333333-3333-4333-8333-333333333303";
+    const state = store.upsertProjectState({
+      workspaceId,
+      projectId,
+      expectedVersion: 0,
+      actorSubjectId,
+      summary: "Synthetic producer state",
+      state: {
+        stage: "receipt",
+        completed: [],
+        in_progress: [],
+        blocked: [],
+        next: [],
+        risks: [],
+        active_decisions: [],
+      },
+    });
+    const handoff = store.createHandoff({
+      workspaceId,
+      projectId,
+      fromSubjectId: actorSubjectId,
+      payload: {
+        completed: [],
+        artifacts: [],
+        validation: [],
+        open_items: [],
+        blockers: [],
+        recommended_next: [],
+      },
+    });
+    const raw = {
+      projectId,
+      decisions: [],
+      tasks: [],
+      facts: [],
+      state,
+      latestHandoff: handoff,
+    };
+    const freshnessOptions = {
+      projectId,
+      now: new Date(handoff.createdAt),
+    };
+    const shared = buildProjectContextPack(raw, freshnessOptions);
+    expect(state.createdBySubject).toBe(actorSubjectId);
+    expect(handoff.fromSubjectId).toBe(actorSubjectId);
+    expect(shared.sourceFreshness.status).toBe("fresh");
+    expect(shared.sourceFreshness.citations[0]).toMatch(/^(project-state|handoff):/);
     expect(buildEdgeProjectContextPack(raw, freshnessOptions)).toEqual(shared);
   });
 });

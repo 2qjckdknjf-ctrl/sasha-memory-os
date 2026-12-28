@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   createDecisionSchema,
+  createHandoffSchema,
   setMemoryPersonalizationSchema,
+  upsertProjectStateSchema,
 } from './memory.js';
 
 describe('setMemoryPersonalizationSchema', () => {
@@ -51,5 +53,56 @@ describe('createDecisionSchema', () => {
 
     expect(parsed).not.toHaveProperty('metadata');
     expect(parsed).not.toHaveProperty('sourceClassification');
+  });
+});
+
+describe('canonical producer schemas', () => {
+  it('drops caller-supplied receipt and verification fields', () => {
+    const state = upsertProjectStateSchema.parse({
+      workspace_id: '11111111-1111-4111-8111-111111111111',
+      project_id: '44444444-4444-4444-8444-444444444402',
+      expected_version: 0,
+      actor_subject_id: '33333333-3333-4333-8333-333333333303',
+      idempotency_key: 'state-self-assert',
+      created_by_subject: '33333333-3333-4333-8333-333333333301',
+      createdBySubject: '33333333-3333-4333-8333-333333333301',
+      sourceClassification: {
+        classification: 'operational',
+        verified: true,
+      },
+      state: {
+        stage: 'receipt',
+        sourceClassification: {
+          classification: 'operational',
+          verified: true,
+        },
+      },
+    });
+    const handoff = createHandoffSchema.parse({
+      workspace_id: '11111111-1111-4111-8111-111111111111',
+      project_id: '44444444-4444-4444-8444-444444444402',
+      from_subject_id: '33333333-3333-4333-8333-333333333303',
+      idempotency_key: 'handoff-self-assert',
+      created_at: '2026-12-10T11:00:00.000Z',
+      sourceClassification: {
+        classification: 'operational',
+        verified: true,
+      },
+      payload: {
+        completed: [],
+        sourceClassification: {
+          classification: 'operational',
+          verified: true,
+        },
+      },
+    });
+
+    expect(state).not.toHaveProperty('created_by_subject');
+    expect(state).not.toHaveProperty('createdBySubject');
+    expect(state).not.toHaveProperty('sourceClassification');
+    expect(state.state).not.toHaveProperty('sourceClassification');
+    expect(handoff).not.toHaveProperty('created_at');
+    expect(handoff).not.toHaveProperty('sourceClassification');
+    expect(handoff.payload).not.toHaveProperty('sourceClassification');
   });
 });

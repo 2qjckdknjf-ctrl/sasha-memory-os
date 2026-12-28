@@ -181,6 +181,7 @@ describe('M18.2 project context pack', () => {
           id: 'state-1',
           project_id: projectId,
           summary: 'state '.repeat(2_000),
+          createdBySubject: '33333333-3333-4333-8333-333333333303',
           createdAt: '2026-10-13T15:59:30.000Z',
           state: {
             risks: ['contested source remains unresolved'],
@@ -570,6 +571,104 @@ describe('M18.2 project context pack', () => {
       { projectId, now },
     );
     expect(legacy.sourceFreshness.status).toBe('unknown');
+  });
+
+  it('treats a verified producer receipt as operational freshness and ignores caller metadata', () => {
+    const now = new Date('2026-12-10T12:00:00.000Z');
+    const producerSubject = '33333333-3333-4333-8333-333333333303';
+    const verifiedState = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [],
+        tasks: [],
+        facts: [],
+        state: {
+          id: 'state-receipt',
+          project_id: projectId,
+          created_by_subject: producerSubject,
+          created_at: '2026-12-10T11:00:00.000Z',
+          state: {
+            sourceClassification: {
+              classification: 'transport_only',
+              verified: true,
+            },
+          },
+        },
+      },
+      { projectId, now },
+    );
+    expect(verifiedState.sourceFreshness).toMatchObject({
+      status: 'fresh',
+      citations: ['project-state:state-receipt'],
+    });
+
+    const verifiedHandoff = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [],
+        tasks: [],
+        facts: [],
+        latestHandoff: {
+          id: 'handoff-receipt',
+          project_id: projectId,
+          from_subject_id: producerSubject,
+          created_at: '2026-12-10T11:00:00.000Z',
+          payload: {
+            sourceClassification: {
+              classification: 'operational',
+              verified: true,
+            },
+          },
+        },
+      },
+      { projectId, now },
+    );
+    expect(verifiedHandoff.sourceFreshness).toMatchObject({
+      status: 'fresh',
+      citations: ['handoff:handoff-receipt'],
+    });
+
+    const callerClaim = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [],
+        tasks: [],
+        facts: [],
+        state: {
+          id: 'state-unverified',
+          project_id: projectId,
+          created_at: '2026-12-10T11:00:00.000Z',
+          createdBySubject: '',
+          verified: true,
+          sourceClassification: {
+            classification: 'operational',
+            verified: true,
+          },
+          state: {
+            sourceClassification: {
+              classification: 'operational',
+              verified: true,
+            },
+          },
+        },
+        latestHandoff: {
+          id: 'handoff-unverified',
+          project_id: projectId,
+          created_at: '2026-12-10T11:30:00.000Z',
+          verified: true,
+          payload: {
+            sourceClassification: {
+              classification: 'operational',
+              verified: true,
+            },
+            fromSubjectId: producerSubject,
+          },
+        },
+      },
+      { projectId, now },
+    );
+    expect(callerClaim.sourceFreshness.status).toBe('unknown');
+    expect(callerClaim.sourceFreshness.citations).toEqual([]);
   });
 
   it('matches milestone markers only at M-digit token boundaries', () => {

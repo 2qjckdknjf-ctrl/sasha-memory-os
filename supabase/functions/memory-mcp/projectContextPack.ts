@@ -281,6 +281,29 @@ function isRuntimeFreshnessSource(
   );
 }
 
+function projectStateRecordedAt(stateRow: JsonRecord): string {
+  return textOf(
+    stateRow.updatedAt ??
+      stateRow.updated_at ??
+      stateRow.createdAt ??
+      stateRow.created_at,
+  );
+}
+
+function verifiedOperationalSourceReceipt(
+  kind: "project_state" | "handoff",
+  row: JsonRecord,
+): boolean {
+  const sourceId = textOf(row.id);
+  const recordedAt = kind === "project_state"
+    ? projectStateRecordedAt(row)
+    : textOf(row.createdAt ?? row.created_at);
+  const producer = kind === "project_state"
+    ? textOf(row.createdBySubject ?? row.created_by_subject)
+    : textOf(row.fromSubjectId ?? row.from_subject_id);
+  return Boolean(sourceId && recordedAt && producer);
+}
+
 function isAcceptedRuntimeMilestone(memory: JsonRecord, now: Date): boolean {
   const title = textOf(memory.title);
   const content = textOf(memory.content);
@@ -677,10 +700,18 @@ export function buildEdgeProjectContextPack(
   const newestMemoryCitation = newestSource
     ? citation(newestSource, projectId)
     : null;
+  const stateFreshnessCitation =
+    stateCitation && verifiedOperationalSourceReceipt("project_state", stateRow)
+      ? stateCitation
+      : null;
+  const handoffFreshnessCitation =
+    handoffCitation && verifiedOperationalSourceReceipt("handoff", handoffRow)
+      ? handoffCitation
+      : null;
   const freshnessCitation = [
     newestMemoryCitation,
-    stateCitation,
-    handoffCitation,
+    stateFreshnessCitation,
+    handoffFreshnessCitation,
   ]
     .filter((value): value is EdgeContextCitation => Boolean(value))
     .sort(

@@ -90,6 +90,51 @@ describe('domain', () => {
     expect(retry.metadata).toEqual(ordinary.metadata);
   });
 
+  it('records producer-owned receipt fields on state and handoff writes', () => {
+    const store = new MemoryStore();
+    const workspaceId = '11111111-1111-4111-8111-111111111111';
+    const projectId = '44444444-4444-4444-8444-444444444402';
+    const actorSubjectId = '33333333-3333-4333-8333-333333333303';
+    const state = store.upsertProjectState({
+      workspaceId,
+      projectId,
+      expectedVersion: 0,
+      actorSubjectId,
+      summary: 'Producer state',
+      state: {
+        stage: 'receipt',
+        completed: [],
+        in_progress: [],
+        blocked: [],
+        next: [],
+        risks: [],
+        active_decisions: [],
+      },
+    });
+    const handoff = store.createHandoff({
+      workspaceId,
+      projectId,
+      fromSubjectId: actorSubjectId,
+      payload: {
+        completed: [],
+        artifacts: [],
+        validation: [],
+        open_items: [],
+        blockers: [],
+        recommended_next: [],
+      },
+    });
+
+    expect(state.createdBySubject).toBe(actorSubjectId);
+    expect(state.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(state).not.toHaveProperty('sourceClassification');
+    expect(handoff.fromSubjectId).toBe(actorSubjectId);
+    expect(handoff.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(handoff).not.toHaveProperty('sourceClassification');
+    expect(store.getProjectState(projectId)).toEqual(state);
+    expect(store.latestHandoff(projectId)).toEqual(handoff);
+  });
+
   it('enforces optimistic project state versioning', () => {
     expect(nextProjectStateVersion(null, 0)).toBe(1);
     expect(() => nextProjectStateVersion(null, 1)).toThrow(/conflict/);
