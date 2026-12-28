@@ -41,7 +41,7 @@ function lessonInput(
   };
 }
 
-function promoteLesson(registry: LearningRegistry, input = lessonInput()) {
+function promoteLesson(registry: LearningRegistry, input = lessonInput(), now?: Date) {
   const proposed = registry.propose(input);
   registry.review({
     revisionId: proposed.id,
@@ -60,6 +60,7 @@ function promoteLesson(registry: LearningRegistry, input = lessonInput()) {
     expectedDigest: proposed.contentDigest,
     expectedSha: sha,
     expectedArtifactDigest: proposed.artifactDigest,
+    now,
   });
 }
 
@@ -286,6 +287,7 @@ describe('verified learning registry', () => {
         idempotencyKey: 'stale',
         expiresAt: '2026-12-20T00:00:00.000Z',
       }),
+      new Date('2026-12-19T00:00:00.000Z'),
     );
     expect(stale.status).toBe('promoted');
     expect(
