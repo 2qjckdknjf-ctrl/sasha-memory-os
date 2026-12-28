@@ -646,6 +646,13 @@ export function buildProjectContextPack(
   const blockerTexts = milestoneSource
     ? blockersFromContent(stringOf(milestoneSource.content))
     : [];
+  const stateTimestamp = dateMs(
+    stateRow.updatedAt ?? stateRow.updated_at ??
+      stateRow.createdAt ?? stateRow.created_at,
+  );
+  if (stateTimestamp !== null && stateTimestamp > now.getTime()) {
+    throw new Error('project context state timestamp is in the future');
+  }
   const stateCitation: ProjectContextCitation | null = stringOf(stateRow.id)
     ? {
         id: `project-state:${normalizedText(stateRow.id, 128)}`,
@@ -669,6 +676,10 @@ export function buildProjectContextPack(
   );
   if (handoffProjectId && !sameProject(handoffProjectId, projectId)) {
     throw new Error('project context handoff project mismatch');
+  }
+  const handoffTimestamp = dateMs(handoffRow.createdAt ?? handoffRow.created_at);
+  if (handoffTimestamp !== null && handoffTimestamp > now.getTime()) {
+    throw new Error('project context handoff timestamp is in the future');
   }
   const handoffPayload = objectOf(handoffRow.payload);
   const handoffCompleted = valuesForKeys(handoffPayload, ['completed']);
