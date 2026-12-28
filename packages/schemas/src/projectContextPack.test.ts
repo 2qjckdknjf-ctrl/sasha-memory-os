@@ -6,12 +6,26 @@ import {
 
 const projectId = '44444444-4444-4444-8444-444444444402';
 
+function verifiedSourceClassification(
+  classification: 'operational' | 'transport_only',
+  verified = true,
+) {
+  return {
+    sourceClassification: {
+      classification,
+      verified,
+    },
+  };
+}
+
 function decision(input: {
   id: string;
   title: string;
   content: string;
   recordedAt: string;
   project?: string;
+  classification?: 'operational' | 'transport_only' | 'legacy';
+  verified?: boolean;
 }) {
   return {
     id: input.id,
@@ -21,6 +35,14 @@ function decision(input: {
     project_id: input.project ?? projectId,
     recorded_at: input.recordedAt,
     source_event_id: `event-${input.id}`,
+    ...(input.classification === 'legacy'
+      ? {}
+      : {
+          metadata: verifiedSourceClassification(
+            input.classification ?? 'operational',
+            input.verified ?? true,
+          ),
+        }),
   };
 }
 
@@ -458,6 +480,96 @@ describe('M18.2 project context pack', () => {
     );
     expect(pack.sourceFreshness.citations).toEqual(['memory:accepted-runtime']);
     expect(pack.sourceFreshness.status).toBe('stale');
+  });
+
+  it('keeps stale operational evidence stale when a fresh transport-only record arrives', () => {
+    const now = new Date('2026-12-10T12:00:00.000Z');
+    const pack = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'stale-operational',
+            title: 'ChatGPT smoke decision should not decide class',
+            content: 'Operational runtime evidence from the previous day.',
+            recordedAt: '2026-11-26T10:00:00.000Z',
+            classification: 'operational',
+          }),
+          decision({
+            id: 'fresh-transport',
+            title: 'Operational evidence LIVE PASS',
+            content: 'Transport probe completed.',
+            recordedAt: '2026-12-10T11:00:00.000Z',
+            classification: 'transport_only',
+          }),
+        ],
+      },
+      { projectId, now },
+    );
+
+    expect(pack.sourceFreshness).toMatchObject({
+      status: 'stale',
+      newestRecordedAt: '2026-11-26T10:00:00.000Z',
+      citations: ['memory:stale-operational'],
+    });
+  });
+
+  it('treats transport-only, unverified, and legacy unclassified memories as unknown freshness', () => {
+    const now = new Date('2026-12-10T12:00:00.000Z');
+    const transportOnly = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'fresh-transport-only',
+            title: 'Operational evidence LIVE PASS',
+            content: 'Transport probe completed.',
+            recordedAt: '2026-12-10T11:00:00.000Z',
+            classification: 'transport_only',
+          }),
+        ],
+      },
+      { projectId, now },
+    );
+    expect(transportOnly.sourceFreshness).toMatchObject({
+      status: 'unknown',
+      newestRecordedAt: null,
+    });
+
+    const unverified = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'unverified-operational',
+            title: 'Operational evidence LIVE PASS',
+            content: 'Looks operational but classification is unverified.',
+            recordedAt: '2026-12-10T11:00:00.000Z',
+            classification: 'operational',
+            verified: false,
+          }),
+        ],
+      },
+      { projectId, now },
+    );
+    expect(unverified.sourceFreshness.status).toBe('unknown');
+
+    const legacy = buildProjectContextPack(
+      {
+        projectId,
+        decisions: [
+          decision({
+            id: 'legacy-unclassified',
+            title: 'Operational evidence LIVE PASS',
+            content: 'Legacy row without server-owned classification.',
+            recordedAt: '2026-12-10T11:00:00.000Z',
+            classification: 'legacy',
+          }),
+        ],
+      },
+      { projectId, now },
+    );
+    expect(legacy.sourceFreshness.status).toBe('unknown');
   });
 
   it('matches milestone markers only at M-digit token boundaries', () => {

@@ -7,7 +7,24 @@ import {
 
 const projectId = "44444444-4444-4444-8444-444444444402";
 
-function memory(id: string, title: string, recordedAt: string) {
+function verifiedSourceClassification(
+  classification: "operational" | "transport_only",
+  verified = true,
+) {
+  return {
+    sourceClassification: {
+      classification,
+      verified,
+    },
+  };
+}
+
+function memory(
+  id: string,
+  title: string,
+  recordedAt: string,
+  classification: "operational" | "transport_only" | "legacy" = "operational",
+) {
   return {
     id,
     effectiveProjectId: projectId,
@@ -21,6 +38,9 @@ function memory(id: string, title: string, recordedAt: string) {
     status: "verified",
     recorded_at: recordedAt,
     source_event_id: `event-${id}`,
+    ...(classification === "legacy"
+      ? {}
+      : { metadata: verifiedSourceClassification(classification) }),
   };
 }
 
@@ -884,5 +904,90 @@ describe("project context freshness timestamp bounds", () => {
   it("keeps missing source freshness unknown", () => {
     expect(buildProjectContextPack(base, options).sourceFreshness.status).toBe("unknown");
     expect(buildEdgeProjectContextPack(base, options)).toEqual(buildProjectContextPack(base, options));
+  });
+
+  it("keeps stale operational evidence stale when a fresh transport-only record arrives", () => {
+    const raw = {
+      projectId,
+      decisions: [
+        {
+          ...memory(
+            "stale-operational",
+            "ChatGPT smoke decision should not decide class",
+            "2026-11-26T10:00:00Z",
+            "operational",
+          ),
+          content: "Operational runtime evidence from the previous day.",
+        },
+        {
+          ...memory(
+            "fresh-transport",
+            "Operational evidence LIVE PASS",
+            "2026-12-10T11:00:00Z",
+            "transport_only",
+          ),
+          content: "Transport probe completed.",
+        },
+      ],
+      tasks: [],
+      facts: [],
+    };
+    const freshnessOptions = {
+      projectId,
+      now: new Date("2026-12-10T12:00:00Z"),
+    };
+    const shared = buildProjectContextPack(raw, freshnessOptions);
+    const edge = buildEdgeProjectContextPack(raw, freshnessOptions);
+
+    expect(shared.sourceFreshness).toMatchObject({
+      status: "stale",
+      newestRecordedAt: "2026-11-26T10:00:00Z",
+      citations: ["memory:stale-operational"],
+    });
+    expect(edge).toEqual(shared);
+  });
+
+  it("treats transport-only and legacy unclassified memories as unknown freshness", () => {
+    const freshnessOptions = {
+      projectId,
+      now: new Date("2026-12-10T12:00:00Z"),
+    };
+    const transportRaw = {
+      projectId,
+      decisions: [
+        memory(
+          "fresh-transport-only",
+          "Operational evidence LIVE PASS",
+          "2026-12-10T11:00:00Z",
+          "transport_only",
+        ),
+      ],
+      tasks: [],
+      facts: [],
+    };
+    const legacyRaw = {
+      projectId,
+      decisions: [
+        memory(
+          "legacy-unclassified",
+          "Operational evidence LIVE PASS",
+          "2026-12-10T11:00:00Z",
+          "legacy",
+        ),
+      ],
+      tasks: [],
+      facts: [],
+    };
+
+    expect(buildProjectContextPack(transportRaw, freshnessOptions).sourceFreshness.status)
+      .toBe("unknown");
+    expect(buildEdgeProjectContextPack(transportRaw, freshnessOptions)).toEqual(
+      buildProjectContextPack(transportRaw, freshnessOptions),
+    );
+    expect(buildProjectContextPack(legacyRaw, freshnessOptions).sourceFreshness.status)
+      .toBe("unknown");
+    expect(buildEdgeProjectContextPack(legacyRaw, freshnessOptions)).toEqual(
+      buildProjectContextPack(legacyRaw, freshnessOptions),
+    );
   });
 });

@@ -893,6 +893,12 @@ describe('runRomaProjectFindingsJob', () => {
             status: 'verified',
             memoryType: 'fact',
             recordedAt: '2020-01-02T00:00:00.000Z',
+            metadata: {
+              sourceClassification: {
+                classification: 'operational',
+                verified: true,
+              },
+            },
           },
         ],
         state: {

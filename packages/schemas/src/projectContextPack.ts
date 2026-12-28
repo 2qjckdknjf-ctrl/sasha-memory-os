@@ -383,15 +383,30 @@ function isFutureRecord(recordedAt: string | null, now: Date): boolean {
   return recordedMs !== null && recordedMs > now.getTime();
 }
 
+function verifiedMemorySourceClass(
+  memory: JsonRecord,
+): 'operational' | 'transport_only' | 'unknown' {
+  const metadata = objectOf(memory.metadata);
+  const raw = metadata.sourceClassification ?? metadata.source_classification;
+  const record = objectOf(raw);
+  if (record.verified !== true) return 'unknown';
+  const classification = stringOf(record.classification ?? record.class);
+  if (classification === 'operational') return 'operational';
+  if (classification === 'transport_only') return 'transport_only';
+  return 'unknown';
+}
+
 function isRuntimeFreshnessSource(
   memory: JsonRecord,
   now: Date,
 ): boolean {
   return (
+    verifiedMemorySourceClass(memory) === 'operational' &&
     !isPlanningOrNegatedMilestone(
       stringOf(memory.title),
       stringOf(memory.content),
-    ) && !isFutureRecord(memoryRecordedAt(memory), now)
+    ) &&
+    !isFutureRecord(memoryRecordedAt(memory), now)
   );
 }
 

@@ -47,6 +47,15 @@ describe('M18.2 project context pack', () => {
     expect(aclMigration).toContain("'project_state',");
     expect(aclMigration).toContain("'handoff',");
     expect(aclMigration.match(/app\.has_acl\(/g)?.length).toBeGreaterThanOrEqual(6);
+    expect(aclMigration).toContain('to_jsonb(m)');
+    const sharedPack = repoFile('packages/schemas/src/projectContextPack.ts');
+    const edgePack = repoFile('supabase/functions/memory-mcp/projectContextPack.ts');
+    expect(sharedPack).toContain('sourceClassification');
+    expect(sharedPack).toContain('record.verified !== true');
+    expect(sharedPack).toContain("verifiedMemorySourceClass(memory) === 'operational'");
+    expect(edgePack).toContain('sourceClassification');
+    expect(edgePack).toContain('record.verified !== true');
+    expect(edgePack).toContain('verifiedMemorySourceClass(memory) === "operational"');
     expect(ephemeral).toContain('m18_slice_02_context_acl_cases.sql');
     expect(current).toMatchObject({
       completedThrough: 'M20.4',
